@@ -126,7 +126,7 @@ import {
   type VerifiedDoi,
 } from '@michaelborck/winnow-core';
 
-const VERSION = '1.2.0';
+const VERSION = '1.2.1';
 
 class UsageError extends Error {
   constructor(message: string) {
