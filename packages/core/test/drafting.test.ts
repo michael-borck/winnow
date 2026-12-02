@@ -580,4 +580,153 @@ describe('stance-aware synthesis', () => {
 
     db.close();
   });
+
+  describe('argument placement', () => {
+    async function labelled() {
+      const { db, runId } = await projectWithTwoSources();
+      recordStanceDecision(db, { runId, sourceId: 'doi:10.1/a', thesis, label: 'supports', reviewer: 'ada' });
+      recordStanceDecision(db, { runId, sourceId: 'doi:10.1/b', thesis, label: 'opposes', reviewer: 'ada' });
+      const bundle = buildEvidenceBundle(db, runId, ['finding'], {
+        thesis,
+      } as unknown as Brief);
+      return { db, bundle };
+    }
+
+    function evidence(id: string, sourceId: string, section: string) {
+      const quote =
+        sourceId === 'doi:10.1/a'
+          ? 'The results show that retrieval improves accuracy.'
+          : 'The results show that retrieval reduces errors.';
+      return {
+        id,
+        // Letters, not the id's digits: the numbers check rejects digits
+        // that are not in the quote.
+        text: `Retrieval was studied (${id.replace(/\d/g, (digit) => 'abcdefghij'[Number(digit)]!)}). {{cite:${sourceId}}}`,
+        type: 'evidence' as const,
+        section,
+        citations: [sourceId],
+        quotes: [{ sourceId, quote }],
+        status: 'kept' as const,
+        checks: [],
+      };
+    }
+
+    function argue(
+      bundle: ReturnType<typeof buildEvidenceBundle>,
+      sentences: StructuredDraft['sentences'],
+    ): StructuredDraft {
+      return { ...customDraft(bundle, sentences[0]!), mode: 'argue', sentences };
+    }
+
+    it('moves an opposing source out of Supporting evidence', async () => {
+      const { db, bundle } = await labelled();
+      const checked = checkDraft(
+        bundle,
+        argue(bundle, [evidence('s1', 'doi:10.1/b', 'Supporting evidence')]),
+      ).sentences[0]!;
+      expect(checked.status).toBe('kept');
+      expect(checked.section).toBe('Counter-evidence');
+      expect(checked.checks.find((item) => item.check === '7. placement')?.message).toBe(
+        'moved from Supporting evidence to Counter-evidence',
+      );
+      db.close();
+    });
+
+    it('moves a single-source sentence out of Synthesis and renames heading variants', async () => {
+      const { db, bundle } = await labelled();
+      const checked = checkDraft(
+        bundle,
+        argue(bundle, [
+          evidence('s1', 'doi:10.1/a', 'Synthesis'),
+          evidence('s2', 'doi:10.1/a', 'Supporting Evidence'),
+        ]),
+      ).sentences;
+      expect(checked.map((item) => item.section)).toEqual([
+        'Supporting evidence',
+        'Supporting evidence',
+      ]);
+      // A renamed heading is not a move.
+      expect(checked[1]!.checks.some((item) => item.check === '7. placement')).toBe(false);
+      db.close();
+    });
+
+    it('moves a sentence citing both sides to Synthesis and renders sections in order', async () => {
+      const { db, bundle } = await labelled();
+      const both = {
+        ...evidence('s1', 'doi:10.1/a', 'Supporting evidence'),
+        text: 'Retrieval was studied. {{cite:doi:10.1/a}} {{cite:doi:10.1/b}}',
+        citations: ['doi:10.1/a', 'doi:10.1/b'],
+        quotes: [
+          { sourceId: 'doi:10.1/a', quote: 'The results show that retrieval improves accuracy.' },
+          { sourceId: 'doi:10.1/b', quote: 'The results show that retrieval reduces errors.' },
+        ],
+      };
+      const draft = checkDraft(
+        bundle,
+        argue(bundle, [
+          evidence('s0', 'doi:10.1/b', 'Supporting evidence'),
+          both,
+          evidence('s2', 'doi:10.1/a', 'Supporting evidence'),
+        ]),
+      );
+      expect(draft.sentences[1]!.section).toBe('Synthesis');
+      const markdown = renderDraftMarkdown(bundle, draft);
+      const order = ['## Supporting evidence', '## Counter-evidence', '## Synthesis'].map(
+        (heading) => markdown.indexOf(heading),
+      );
+      expect(order.every((index) => index >= 0)).toBe(true);
+      expect([...order].sort((a, b) => a - b)).toEqual(order);
+      expect(markdown).toContain('2 moved to the section that matches their stance labels.');
+      db.close();
+    });
+
+    it('drops an uncited framing sentence under an evidence section', async () => {
+      const { db, bundle } = await labelled();
+      const framing = {
+        id: 'f1',
+        text: 'Research in this area is fragmented.',
+        type: 'framing' as const,
+        section: 'Supporting evidence',
+        citations: [],
+        quotes: [],
+        status: 'kept' as const,
+        checks: [],
+      };
+      const checked = checkDraft(bundle, argue(bundle, [framing])).sentences[0]!;
+      expect(checked.status).toBe('dropped');
+      expect(checked.checks.find((item) => item.check === '7. placement')?.message).toContain(
+        'needs a citation',
+      );
+      db.close();
+    });
+
+    it('drops a repeated sentence and a coverage sentence with citations', async () => {
+      const { db, bundle } = await labelled();
+      const first = evidence('s1', 'doi:10.1/a', 'Supporting evidence');
+      const coverage = {
+        ...evidence('s3', 'doi:10.1/b', 'Counter-evidence'),
+        text: 'Errors were studied.',
+        type: 'coverage' as const,
+        coverage: { included: 2 },
+      };
+      const checked = checkDraft(
+        bundle,
+        argue(bundle, [first, { ...first, id: 's2' }, coverage]),
+      ).sentences;
+      expect(checked.map((item) => item.status)).toEqual(['kept', 'dropped', 'dropped']);
+      expect(checked[1]!.checks.at(-1)?.message).toBe('repeats an earlier sentence');
+      expect(checked[2]!.checks.find((item) => item.check === '1. schema')?.ok).toBe(false);
+      db.close();
+    });
+
+    it('leaves review drafts alone', async () => {
+      const { db, bundle } = await labelled();
+      const checked = checkDraft(
+        bundle,
+        customDraft(bundle, evidence('s1', 'doi:10.1/b', 'Supporting evidence')),
+      ).sentences[0]!;
+      expect(checked.section).toBe('Supporting evidence');
+      db.close();
+    });
+  });
 });

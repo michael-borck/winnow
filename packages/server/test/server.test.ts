@@ -449,3 +449,119 @@ describe('server project API', () => {
     expect(list.drafts.length).toBeGreaterThan(0);
   });
 });
+describe('model draft progress', () => {
+  it('streams progress events and ends with the saved draft', async () => {
+    const draft = {
+      title: 'Retrieval',
+      sentences: [
+        {
+          text: 'Retrieval improved accuracy. {{cite:doi:10.1/a}}',
+          type: 'evidence',
+          section: 'Evidence',
+          citations: ['doi:10.1/a'],
+          quotes: [
+            {
+              sourceId: 'doi:10.1/a',
+              quote: 'The results show that retrieval improves accuracy.',
+            },
+          ],
+        },
+      ],
+    };
+    const content = JSON.stringify(draft);
+    const fakeModel = createServer((req, res) => {
+      if (req.method !== 'POST') {
+        res.statusCode = 404;
+        res.end();
+        return;
+      }
+      req.resume();
+      res.setHeader('content-type', 'text/event-stream');
+      const pieces = [content.slice(0, 40), content.slice(40)];
+      let index = 0;
+      const send = () => {
+        if (index < pieces.length) {
+          res.write(
+            `data: ${JSON.stringify({ choices: [{ delta: { content: pieces[index] } }] })}\n\n`,
+          );
+          index += 1;
+          setTimeout(send, 450);
+          return;
+        }
+        res.end('data: [DONE]\n\n');
+      };
+      send();
+    });
+    await new Promise<void>((resolve) =>
+      fakeModel.listen(0, '127.0.0.1', () => resolve()),
+    );
+
+    try {
+      const port = (fakeModel.address() as AddressInfo).port;
+      const response = await fetch(`${base}/api/review`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          accept: 'application/x-ndjson',
+          'x-winnow-token': token,
+        },
+        body: JSON.stringify({
+          runId,
+          writer: 'model',
+          model: 'mock',
+          baseUrl: `http://127.0.0.1:${port}/v1`,
+        }),
+      });
+      expect(response.status).toBe(200);
+      expect(response.headers.get('content-type')).toContain('application/x-ndjson');
+      const events = (await response.text())
+        .trim()
+        .split('\n')
+        .map((line) => JSON.parse(line) as Record<string, unknown>);
+      expect(events[0]).toMatchObject({ type: 'progress', phase: 'waiting', claims: 1 });
+      expect(events.some((item) => item.phase === 'writing')).toBe(true);
+      const last = events.at(-1)!;
+      expect(last.type).toBe('done');
+      expect(last.kept).toBe(1);
+      expect(typeof last.draftId).toBe('string');
+    } finally {
+      await new Promise<void>((resolve) => fakeModel.close(() => resolve()));
+    }
+  });
+
+  it('reports a model failure as the last event', async () => {
+    const fakeModel = createServer((req, res) => {
+      req.resume();
+      res.statusCode = req.method === 'POST' ? 500 : 404;
+      res.end('boom');
+    });
+    await new Promise<void>((resolve) =>
+      fakeModel.listen(0, '127.0.0.1', () => resolve()),
+    );
+    try {
+      const port = (fakeModel.address() as AddressInfo).port;
+      const response = await fetch(`${base}/api/review`, {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          accept: 'application/x-ndjson',
+          'x-winnow-token': token,
+        },
+        body: JSON.stringify({
+          runId,
+          writer: 'model',
+          model: 'mock',
+          baseUrl: `http://127.0.0.1:${port}/v1`,
+        }),
+      });
+      const events = (await response.text())
+        .trim()
+        .split('\n')
+        .map((line) => JSON.parse(line) as Record<string, unknown>);
+      expect(events.at(-1)).toMatchObject({ type: 'error', status: 502 });
+      expect(String(events.at(-1)!.error)).toContain('HTTP 500');
+    } finally {
+      await new Promise<void>((resolve) => fakeModel.close(() => resolve()));
+    }
+  });
+});

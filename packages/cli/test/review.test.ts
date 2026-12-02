@@ -214,4 +214,19 @@ describe('review with a brief', () => {
     expect(result.code).toBe(2);
     expect(result.stderr).toContain('Model timeout must be a positive number');
   });
+
+  it('asks for chase seeds', async () => {
+    const root = await seededProject();
+
+    const result = await runCli(['chase', root]);
+    expect(result.code).toBe(2);
+    expect(result.stderr).toContain('Chase needs seeds');
+
+    const parent = await temporaryDirectory();
+    const empty = await initProject('empty', parent);
+    empty.db.close();
+    const fromIncluded = await runCli(['chase', empty.root, '--from-included']);
+    expect(fromIncluded.code).toBe(2);
+    expect(fromIncluded.stderr).toContain('needs a run');
+  });
 });

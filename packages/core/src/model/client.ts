@@ -37,6 +37,8 @@ export interface ModelClientOptions {
    */
   schema?: Record<string, unknown>;
   onProgress?: (progress: ModelProgress) => void;
+  /** Cancels the request, for example when the user closes the page. */
+  signal?: AbortSignal;
   fetchImpl?: (url: string, init?: RequestInit) => Promise<Response>;
   maxResponseBytes?: number;
 }
@@ -108,9 +110,10 @@ async function requestOnce(
       ? ollamaBody(options, messages, dropped)
       : openAiBody(options, messages, dropped);
 
+  if (options.signal?.aborted) throw new ModelError('Model request cancelled');
   const controller = new AbortController();
   const startedAt = Date.now();
-  let abortReason: 'idle' | 'total' | null = null;
+  let abortReason: 'idle' | 'total' | 'cancelled' | null = null;
   let idleTimer: ReturnType<typeof setTimeout> | undefined;
   const resetIdle = () => {
     if (idleTimer) clearTimeout(idleTimer);
@@ -124,9 +127,17 @@ async function requestOnce(
     controller.abort();
   }, timeoutMs);
 
+  const cancel = () => {
+    abortReason = 'cancelled';
+    controller.abort();
+  };
+  options.signal?.addEventListener('abort', cancel, { once: true });
+
   const timeoutError = () =>
     new ModelError(
-      abortReason === 'total'
+      abortReason === 'cancelled'
+        ? 'Model request cancelled'
+        : abortReason === 'total'
         ? `Model ${options.model} did not finish within ${Math.round(timeoutMs / 1000)}s at ${url}`
         : `Model ${options.model} sent no output for ${Math.round(idleTimeoutMs / 1000)}s at ${url}. ` +
             'Try a smaller model, or raise the limit with --model-timeout or WINNOW_MODEL_TIMEOUT.',
@@ -191,6 +202,7 @@ async function requestOnce(
   } finally {
     if (idleTimer) clearTimeout(idleTimer);
     clearTimeout(totalTimer);
+    options.signal?.removeEventListener('abort', cancel);
   }
 }
 

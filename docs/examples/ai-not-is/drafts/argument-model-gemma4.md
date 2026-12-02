@@ -1,6 +1,6 @@
-# The Role of Information Systems Research in AI
+# The Role of Information Systems Research in Artificial Intelligence
 
-*Model writer (gemma4:latest). 13 kept, 0 held, 1 dropped. 7 included sources, 7 with confirmed evidence, 38 claims. Support check not run.*
+*Model writer (gemma4). 9 kept, 0 held, 2 dropped. 7 included sources, 7 with confirmed evidence, 38 claims. Support check not run. 1 moved to the section that matches its stance labels.*
 
 ## Argument map
 
@@ -14,41 +14,36 @@
 
 ## Supporting evidence
 
-IS research has demonstrated that the discipline can play a pivotal role in AI’s emergence and use, though it requires a clearer direction regarding its contributions and key research themes (Ågerfalk et al., 2022).
+IS research has demonstrated that the discipline can play a pivotal role in AI’s emergence and use, though it requires a clearer direction regarding its contributions and key research themes and questions (Ågerfalk et al., 2022).
 
-Systematic reviews of AI in IS have shown that IS contributions center on the business value and the utilization of AI (Collins et al., 2021).
+Systematic reviews in IS literature show that contributions related to AI center on the business value and the utilization of AI (Collins et al., 2021).
 
-The socio-technical nature of IS allows it to integrate perspectives beyond the purely technological view of AI, which can advance both theory and the development of purposeful artifacts (Schoormann et al., 2023).
+Furthermore, IS is characterized as socio-technical, possessing the capacity to integrate viewpoints beyond the purely technological view of AI, which can advance both theory and the development of purposeful artifacts (Schoormann et al., 2023).
 
-Research has also examined AI as a strategic capability that assists firms in maintaining organizational creativity during leadership changes (Lou et al., 2025).
+Research has also shown that firms with stronger AI investment can lead to more explorative innovation following CEO turnover, highlighting AI as a strategic capability (Lou et al., 2025).
 
-In the context of literature reviews, AI has been shown to expedite certain steps in the process (Wagner et al., 2021).
-
-Some studies have proposed a consistent typology for AI-based information systems, which treats AI as a component of IS (Kühl et al., 2022).
+One study examining the integration of emotion AI into practice revealed the complexity of this integration, emphasizing the need for careful policies regarding emotion AI (Rhue, 2024).
 
 ## Counter-evidence
 
-Conversely, there is evidence suggesting that the focus of AI and ML literature is broad, with applications appearing across multiple disciplines, including IS (Kühl et al., 2022).
+In contrast, some research suggests that the application of "artificial intelligence" and "machine learning" has become popular across multiple disciplines, including information systems, within the last decade (Kühl et al., 2022).
 
 ## Mixed evidence
 
-One study proposes a typology for AI-based information systems, which suggests that AI is integrated into IS (Kühl et al., 2022).
+A mixed view exists regarding the role of AI in literature reviews, as one study noted that AI can expedite individual steps of the literature review process, while another study noted that the use of AI in this context is in an early stage of development (Wagner et al., 2021).
 
 ## Synthesis
 
-The research community has identified direct actions that IS research can take to address existing issues (Ågerfalk et al., 2022).
+The evidence suggests that IS research focuses on the application and consequences of AI, as seen in studies that examine AI's role in sustainability or its impact on firm innovation, rather than focusing on the core building of AI technology (Lou et al., 2025; Schoormann et al., 2023).
 
-The systematic review of AI in IS found that there is a growing concern regarding the lack of cumulative knowledge building in AI research (Collins et al., 2021).
+## What would change the conclusion
 
-In one experiment, human labelers were found to be affected by the scores from emotion AI systems, demonstrating the complexity of integrating emotion AI into practice (Rhue, 2024).
-
-The use of AI in the context of literature reviews is still in an early stage of development, leading to proposals for a comprehensive research agenda (Wagner et al., 2021).
-
-One study noted that AI research remains fragmented and often lacks clarity (Ågerfalk et al., 2022).
+The conclusion regarding the scope of IS research is contingent upon the specific focus of the study, as some research focuses on the practical implications of AI, while others examine the theoretical limits of AI integration (Ågerfalk et al., 2022; Rhue, 2024).
 
 ## Appendix: dropped sentences
 
-- The perspective that IS research focuses on the use, management, and consequences of AI, rather than the construction of AI itself, is supported by several lines of evidence. — missing type, citations, quotes or coverage
+- The perspective that IS research focuses on the use, management, and consequences of AI, rather than the construction of AI itself, is supported by several lines of evidence {{cite:doi:10.17705/1cais.05017}}. — missing type, citations, quotes or coverage
+- Some research has proposed a consistent typology for AI-based information systems, which suggests that AI can be treated as a component of IS {{cite:doi:10.1007/s12525-022-00598-0}}. — missing type, citations, quotes or coverage; synthesis needs at least two distinct claims
 
 ## References
 

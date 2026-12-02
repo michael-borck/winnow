@@ -96,6 +96,11 @@ export function buildModelMessages(
     'Coverage sentences may use only the supplied counts and must add a "coverage" object, e.g. {"included": 7}, whose values match the numbers in the sentence. Other sentence types have no "coverage".',
     'Framing sentences contain no facts, numbers, study names or citations.',
     `Use these sections, in order: ${sections}.`,
+    ...(options.mode === 'argue'
+      ? [
+          'Put each source\'s evidence under the section given for that source: a source that opposes the thesis goes under Counter-evidence, never Supporting evidence. Sentences that compare sources go under Synthesis and cite at least two.',
+        ]
+      : []),
     'Cover every source. Write in your own words; the quotes carry the evidence.',
   ];
 
@@ -131,6 +136,9 @@ export function buildModelMessages(
       label: citationLabel(source.authors, source.year),
       title: source.title,
       stance: source.stance ?? null,
+      ...(options.mode === 'argue' && source.stance && STANCE_SECTION[source.stance]
+        ? { section: STANCE_SECTION[source.stance] }
+        : {}),
     }),
   );
   const claimLines = bundle.claims.map((claim) =>
@@ -166,6 +174,12 @@ export function buildModelMessages(
     { role: 'user', content: user },
   ];
 }
+
+const STANCE_SECTION: Partial<Record<string, string>> = {
+  supports: 'Supporting evidence',
+  opposes: 'Counter-evidence',
+  mixed: 'Mixed evidence',
+};
 
 function citationLabel(authors: string[], year?: number | null): string {
   const surname = (name: string | undefined) => {
@@ -257,13 +271,20 @@ function parseSentence(
   // An unknown type (models invent ones like "counter-evidence") is checked
   // as evidence, the strictest type: it is kept only if it has a citation and
   // a verbatim quote. One bad label should not discard the whole draft.
-  const type: DraftSentenceType =
+  const citations = parseStringArray(data.citations, `sentence ${index + 1} citations`);
+  // A "coverage" or "framing" sentence that cites sources is making a claim
+  // about them; small models use these labels to slip claims past the evidence
+  // checks. Check it as evidence instead.
+  const declared =
     typeof data.type === 'string' &&
     SENTENCE_TYPES.has(data.type as DraftSentenceType)
       ? (data.type as DraftSentenceType)
       : 'evidence';
+  const type: DraftSentenceType =
+    citations.length && (declared === 'coverage' || declared === 'framing')
+      ? 'evidence'
+      : declared;
 
-  const citations = parseStringArray(data.citations, `sentence ${index + 1} citations`);
   const quotes = parseQuotes(data.quotes, index, (quote) =>
     sourceOfQuote(quote) ?? (citations.length === 1 ? citations[0] : undefined),
   );

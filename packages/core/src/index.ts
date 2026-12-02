@@ -12,6 +12,7 @@ export { retrieveOpenAlex, abstractFromInvertedIndex, normaliseOpenAlexBody } fr
 export { retrieveCrossref, normaliseCrossrefBody } from './retrieval/crossref.js';
 export {
   fetchCitationCandidates,
+  fetchReferenceCandidates,
   sampleCitationCandidates,
   hasCriticalContext,
   normaliseSemanticScholarBody,
@@ -23,6 +24,15 @@ export { dedupeCandidates } from './pipeline/dedupe.js';
 export { rankCandidates } from './pipeline/rank.js';
 export { searchLiterature, CRITICAL_TERMS, counterQuery } from './pipeline/search.js';
 export { runCitationChase } from './pipeline/citation-chase.js';
+export {
+  runChase,
+  describeChaseLinks,
+  type ChaseDirection,
+  type ChaseLink,
+  type ChaseOptions,
+  type ChaseResult,
+  type ChaseSeedReport,
+} from './pipeline/chase.js';
 
 export {
   loadScreeningState,
@@ -265,6 +275,7 @@ export {
   formatJson,
   formatSearchJson,
   formatCsv,
+  type CsvColumn,
   formatBibtex,
   formatCsl,
   formatSourceList,

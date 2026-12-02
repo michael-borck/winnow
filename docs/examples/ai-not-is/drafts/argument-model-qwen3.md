@@ -1,6 +1,6 @@
 # AI and Information Systems: A Comparative Analysis of Research Focuses
 
-*Model writer (qwen3:4b). 8 kept, 0 held, 3 dropped. 7 included sources, 7 with confirmed evidence, 38 claims. Support check not run.*
+*Model writer (qwen3:4b). 11 kept, 0 held, 1 dropped. 7 included sources, 7 with confirmed evidence, 38 claims. Support check not run. 4 moved to the section that matches their stance labels.*
 
 ## Argument map
 
@@ -12,39 +12,41 @@
 - Strongest supporting: Collins (2021) — Artificial intelligence in information systems research: A systematic literature review and research agenda
 - Strongest opposing: Kühl (2022) — Artificial intelligence and machine learning
 
-## Overview
-
-The IS research community identifies direct actions to address AI-related issues, emphasizing the need for clear direction in contributing to AI's emergence and use (Ågerfalk et al., 2022).
-
 ## Supporting evidence
+
+The IS research community identifies direct actions to address AI issues, as the discipline can play a pivotal role in AI’s emergence and use but needs a clear direction on contributions (Ågerfalk et al., 2022).
 
 IS research applying AI to sustainability demonstrates a socio-technical nature that integrates perspectives beyond the dominant technological view of AI (Schoormann et al., 2023).
 
-Firms with stronger AI investment pursue more explorative innovation after CEO turnover, highlighting AI as a strategic capability for organizational creativity (Lou et al., 2025).
+Firms with stronger AI investment pursue more explorative innovation after CEO turnover, indicating AI as a strategic capability for organizational creativity (Lou et al., 2025).
+
+AI research remains fragmented and often lacks clarity, which has overshadowed IS research previously (Ågerfalk et al., 2022).
+
+There is a growing concern that research on AI could experience a lack of cumulative building of knowledge, which has overshadowed IS research previously (Collins et al., 2021).
+
+Nonetheless, there is still little holistic knowledge at the intersection of IS, AI, and sustainability (Schoormann et al., 2023).
 
 ## Counter-evidence
 
-IS research on AI remains fragmented and lacks cumulative knowledge building, indicating a need for clearer research directions (Ågerfalk et al., 2022).
-
-The use of AI in literature reviews is at an early stage of development, requiring further research to build cumulative knowledge (Wagner et al., 2021).
+The application of AI and machine learning has become popular across multiple disciplines, especially in information systems, but terms are used inconsistently (Kühl et al., 2022).
 
 ## Mixed evidence
 
-AI and machine learning terms are used inconsistently across disciplines, complicating the integration of AI into information systems research (Kühl et al., 2022).
+AI can expedite individual steps of the literature review process, but its use is at an early stage of development (Wagner et al., 2021).
 
 ## Synthesis
 
-The IS discipline can play a pivotal role in AI’s emergence and use, but requires a clear direction on how it contributes to the field (Ågerfalk et al., 2022; Collins et al., 2021).
+The IS discipline can play a pivotal role in AI’s emergence and use, but needs a clear direction on how it contributes (Ågerfalk et al., 2022; Collins et al., 2021).
+
+AI research remains fragmented and lacks clarity, but IS research focuses on business value and practical implications of AI (Ågerfalk et al., 2022; Collins et al., 2021).
 
 ## What would change the conclusion
 
-What would change the conclusion?
+What would change the conclusion: A clear research agenda for AI in IS could address fragmentation and lack of cumulative knowledge building (Collins et al., 2021).
 
 ## Appendix: dropped sentences
 
-- A systematic literature review of AI research in IS from 2005 to 2020 reveals that IS contributions center on business value and the use of AI, rather than building AI itself {{cite:doi:10.1016/j.ijinfomgt.2021.102383}}. — numbers not in quotes: 2005, 2020
-- The IS discipline has a socio-technical nature that allows it to integrate perspectives beyond the technological view of AI, contributing to both theory and practical applications {{cite:doi:10.17705/1cais.05209}}. — missing type, citations, quotes or coverage; synthesis needs at least two distinct claims
-- AI is not information systems; IS research studies the use, management and consequences of AI rather than building AI itself. — missing type, citations, quotes or coverage
+- A systematic literature review of AI research in IS between 2005 and 2020 identifies that IS contributions center on business value and the use of AI, highlighting practical implications {{cite:doi:10.1016/j.ijinfomgt.2021.102383}}. — numbers not in quotes: 2005, 2020
 
 ## References
 

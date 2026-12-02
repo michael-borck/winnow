@@ -578,7 +578,8 @@ export function checkDraft(
       (item.type !== 'evidence' ||
         (item.citations.length >= 1 && item.quotes.length >= 1)) &&
       (item.type !== 'synthesis' || item.citations.length >= 2) &&
-      (item.type !== 'coverage' || Boolean(item.coverage)) &&
+      (item.type !== 'coverage' ||
+        (Boolean(item.coverage) && item.citations.length === 0)) &&
       (item.type !== 'framing' || item.citations.length === 0);
     checks.push(check('1. schema', schemaOk, schemaOk ? undefined : 'missing type, citations, quotes or coverage'));
 
@@ -715,7 +716,133 @@ export function checkDraft(
     } satisfies DraftSentence;
   });
 
-  return { ...draft, sentences: checked };
+  const placed =
+    draft.mode === 'argue'
+      ? checked.map((item) => placeArgumentSentence(item, sources))
+      : checked;
+
+  // 8. Repeats. Small models sometimes write the same sentence twice; keep
+  // the first.
+  const seen = new Set<string>();
+  const unique = placed.map((item) => {
+    if (item.status === 'dropped') return item;
+    const key = normaliseText(stripCitationTokens(item.text));
+    if (!seen.has(key)) {
+      seen.add(key);
+      return item;
+    }
+    return {
+      ...item,
+      status: 'dropped' as const,
+      checks: [...item.checks, check('8. repeat', false, 'repeats an earlier sentence')],
+    };
+  });
+
+  return { ...draft, sentences: unique };
+}
+
+/** Section order for an argument draft. */
+export const ARGUMENT_SECTIONS = [
+  'Overview',
+  'Supporting evidence',
+  'Counter-evidence',
+  'Mixed evidence',
+  'Synthesis',
+  'What would change the conclusion',
+] as const;
+
+const STANCE_SECTIONS: Partial<Record<ScreeningStance, string>> = {
+  supports: 'Supporting evidence',
+  opposes: 'Counter-evidence',
+  mixed: 'Mixed evidence',
+};
+
+/**
+ * 7. Placement. The writer chooses a section for each sentence, but in an
+ * argument the stance labels decide it: evidence from an opposing source
+ * belongs under Counter-evidence whatever the writer called it. Sentences are
+ * moved, not dropped, because the move is deterministic; the check records
+ * where each one came from.
+ */
+function placeArgumentSentence(
+  item: DraftSentence,
+  sources: Map<string, EvidenceSource>,
+): DraftSentence {
+  const current = canonicalArgumentSection(item.section);
+  const named = current ?? item.section;
+  // A framing sentence has no citation, so it does not belong in an evidence
+  // section; small models label uncited claims as framing to place them there.
+  if (item.type === 'framing' && Object.values(STANCE_SECTIONS).includes(named)) {
+    return {
+      ...item,
+      section: named,
+      status: 'dropped',
+      checks: [
+        ...item.checks,
+        check(
+          '7. placement',
+          false,
+          `framing sentence under ${named}; a claim there needs a citation and a quote`,
+        ),
+      ],
+    };
+  }
+  const target = argumentSectionFor(item, named, sources);
+  if (target === item.section) return item;
+  if (target === named) return { ...item, section: target };
+
+  return {
+    ...item,
+    section: target,
+    checks: [
+      ...item.checks,
+      check('7. placement', true, `moved from ${item.section || 'no section'} to ${target}`),
+    ],
+  };
+}
+
+function argumentSectionFor(
+  item: DraftSentence,
+  section: string,
+  sources: Map<string, EvidenceSource>,
+): string {
+  const cited = [...new Set(item.citations)];
+  if (!cited.length || item.type === 'framing' || item.type === 'coverage') {
+    return section;
+  }
+
+  const targets = cited.map((id) => {
+    const stance = sources.get(id)?.stance;
+    return stance ? STANCE_SECTIONS[stance] : undefined;
+  });
+  // A source with no usable stance (unclear or unlabelled) gives no basis
+  // for moving the sentence.
+  if (targets.some((target) => !target)) return section;
+  const distinct = new Set(targets);
+  const inStanceSection = Object.values(STANCE_SECTIONS).includes(section);
+
+  if (distinct.size > 1) {
+    // Sources on different sides are compared under Synthesis.
+    return inStanceSection ? 'Synthesis' : section;
+  }
+
+  const [only] = distinct;
+  if (inStanceSection) return only!;
+  // A single source is not a synthesis; put it with its side.
+  if (section === 'Synthesis' && cited.length < 2) return only!;
+  return section;
+}
+
+function canonicalArgumentSection(section: string): string | undefined {
+  const key = section.toLowerCase().replace(/[^a-z]+/g, ' ').trim();
+  if (!key) return undefined;
+  if (/\bcounter|\boppos|\bagainst\b/.test(key)) return 'Counter-evidence';
+  if (/\bmixed\b/.test(key)) return 'Mixed evidence';
+  if (/\bsupport/.test(key)) return 'Supporting evidence';
+  if (/\bsynthes/.test(key)) return 'Synthesis';
+  if (/\boverview\b|\bintroduction\b/.test(key)) return 'Overview';
+  if (/\bchange\b/.test(key)) return 'What would change the conclusion';
+  return undefined;
 }
 
 export function renderDraftMarkdown(
@@ -735,6 +862,11 @@ export function renderDraftMarkdown(
     citationFallback = true;
   };
 
+  const moved = draft.sentences.filter(
+    (item) =>
+      item.status !== 'dropped' &&
+      item.checks.some((result) => result.check === '7. placement'),
+  ).length;
   const lines: string[] = [`# ${draft.title}`, ''];
 
   const writer =
@@ -745,7 +877,8 @@ export function renderDraftMarkdown(
   lines.push(
     `*${writer}. ${kept.length} kept, ${held.length} held, ${dropped.length} dropped. ` +
       `${bundle.counts.included} included sources, ${bundle.counts.withEvidence} with confirmed evidence, ` +
-      `${bundle.counts.claims} claims. Support check ${draft.sentences.some((item) => item.support) ? 'run' : 'not run'}.*`,
+      `${bundle.counts.claims} claims. Support check ${draft.sentences.some((item) => item.support) ? 'run' : 'not run'}.` +
+      `${moved ? ` ${moved} moved to the section that matches ${moved === 1 ? 'its' : 'their'} stance labels.` : ''}*`,
     '',
   );
 
@@ -768,7 +901,16 @@ export function renderDraftMarkdown(
 
   // Group by section in first-appearance order; models sometimes return to a
   // section after leaving it, which would otherwise repeat the heading.
+  // An argument always uses the canonical order, so a moved sentence does not
+  // pull its section ahead of the others.
   const sectionOrder = [...new Set(kept.map((item) => item.section))];
+  if (draft.mode === 'argue') {
+    const rank = (name: string) => {
+      const index = (ARGUMENT_SECTIONS as readonly string[]).indexOf(name);
+      return index < 0 ? ARGUMENT_SECTIONS.length - 1.5 : index;
+    };
+    sectionOrder.sort((a, b) => rank(a) - rank(b));
+  }
   const grouped = sectionOrder.flatMap((name) =>
     kept.filter((item) => item.section === name),
   );

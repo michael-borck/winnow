@@ -12,7 +12,7 @@ into a grounded review draft with a citation on every claim.
 The name is the job: separate the grain from the chaff, and show your working.
 
 **Status:** v1.2.1. The CLI implements `init`, `brief`, `search`, `screen`,
-`extract`, `export`, `stance`, `review`, `argue`, `counter`, `queue`, `verify`,
+`extract`, `export`, `stance`, `review`, `argue`, `counter`, `chase`, `queue`, `verify`,
 `replay`, `rerun` and `doctor`; template or local-model writers, support triage,
 citeproc styles, citation chasing, custom CSL files, full payload replay, a
 local web UI with a Search tab, optional grey-literature web search, and a
@@ -48,6 +48,7 @@ winnow stance . --thesis "Retrieval improves accuracy." --suggest
 winnow argue . --thesis "Retrieval improves accuracy." --out drafts/argument.md
 winnow counter . --topic "retrieval augmented generation" --thesis "Retrieval improves accuracy."
 winnow counter . --of 10.1038/s41586-020-2649-2 --thesis "Retrieval improves accuracy."
+winnow chase . --from-included
 winnow review . --csl journal.csl --out drafts/review.md
 winnow verify 10.1038/s41586-020-2649-2
 winnow replay <run-id>
@@ -77,8 +78,8 @@ or `--provider crossref` restricts retrieval.
 
 ## Search providers
 
-Winnow searches OpenAlex and Crossref by default and uses Semantic Scholar for
-citation chasing. Provider calls are paced at about one request per second per
+Winnow searches OpenAlex and Crossref by default. Citation chasing uses
+OpenAlex first and Semantic Scholar where OpenAlex has no record. Provider calls are paced at about one request per second per
 provider, retry 429 and 5xx responses with backoff, and honour `Retry-After`.
 
 - `--mailto` or `WINNOW_MAILTO` puts OpenAlex and Crossref requests in the
@@ -272,6 +273,20 @@ Checks 1–5 are deterministic: schema, citable IDs, verbatim quotes, numbers
 present in quotes or recomputed coverage counts, and synthesis shape. Check 6
 (support entailment) is not run without a support model and says so.
 
+In an argument, check 7 places each sentence by the stance labels of the
+sources it cites, whatever section the writer chose. Evidence from an opposing
+source goes under Counter-evidence, a sentence citing sources on different
+sides goes under Synthesis, and a one-source sentence in Synthesis goes back to
+its side. Moved sentences are kept, the move is recorded on the sentence, and
+the draft header says how many moved. Sections always appear in the argument's
+order. The model is also told each source's section up front. A framing
+sentence (no citation) under an evidence section is dropped: a claim there
+needs a citation and a quote.
+
+Check 8 drops a sentence that repeats an earlier one word for word. A model
+sentence labelled coverage or framing that cites sources is checked as
+evidence, so it needs a verbatim quote and renders with its citation.
+
 The model writer speaks to any OpenAI-compatible endpoint. The default is a
 local Ollama endpoint at `http://localhost:11434/v1`; use `--base-url` for LM
 Studio, llama.cpp or a remote provider. The model receives only the evidence
@@ -342,7 +357,9 @@ npm run dev:web
 
 The Drafts tab can generate a template or local-model review for the selected
 run, run the support pass, use a named style or a custom CSL file, and compare a
-revision with its parent side by side. API keys come from the server environment
+revision with its parent side by side. While a model draft runs, the tab shows
+the elapsed time and whether the model is still loading, thinking or writing,
+with a token count; Cancel stops the model request and saves nothing. API keys come from the server environment
 (`WINNOW_MODEL_API_KEY` or `OPENAI_API_KEY`); the browser never receives them,
 and a non-local base URL requires an explicit consent checkbox before the
 evidence bundle leaves the machine.
@@ -361,6 +378,39 @@ WINNOW_PROJECT=/path/to/project npm run desktop
 The window has no Node integration and loads only the localhost server. The
 shell stops the server when the app quits. Installers and notarization are not
 wired up yet; this is a development shell.
+
+## Citation chasing
+
+`winnow chase` finds the papers a seed cites (backward) and the papers that
+cite it (forward). Seeds are DOIs given with `--of`, or every included source
+in a run with `--from-included`.
+
+```bash
+winnow chase . --from-included
+winnow chase . --of 10.1016/j.ijinfomgt.2021.102383 --backward
+winnow chase . --from-included --forward --per-seed 100 --limit 80
+winnow chase . --from-included --format csv --out exports/chase.csv
+```
+
+- Reference lists come from OpenAlex, with Semantic Scholar as a fallback.
+  Some publishers withhold reference lists from both; the seed's summary line
+  says so.
+- Citing papers come from OpenAlex, most cited first (`--per-seed`, default
+  50), or from Semantic Scholar for a seed OpenAlex does not know.
+- A paper found from several seeds ranks higher. `--limit` (default 50) caps
+  the new sources kept; only those are verified.
+- The chase run starts with the run's included sources (`--no-carry` to leave
+  them out), followed by the new ones. Screening decisions, evidence and
+  stance labels belong to the source, not the run, so the included sources
+  arrive already decided and the chase run can be screened, extracted and
+  drafted as one corpus.
+- Each new source records how it was found ("cited by Collins et al. (2021);
+  cites Kühl et al. (2022)"), shown below the table and as a `found_via`
+  column in CSV. The run's config keeps the seeds and links.
+- Winnow does not download papers. Each source has its DOI link.
+
+`counter --of` is different: it samples citing papers whose citation context
+reads as critical, for counter-evidence.
 
 ## Stance and argument
 
@@ -436,6 +486,10 @@ winnow counter . --of 10.1038/s41586-020-2649-2 \
 - `winnow counter` — a separate critical-terms search run, or `--of <doi>`
   citation chasing through Semantic Scholar, that seeds counter-evidence
   candidates and optional stance suggestions.
+- `winnow chase` — backward and forward citation searching from DOIs or a run's
+  included sources, through OpenAlex with a Semantic Scholar fallback, saved as
+  a run that carries the included sources and records how each new one was
+  found.
 - `winnow queue` — lists held sentences and restores or accepts them, creating a
   new draft revision with a recorded reviewer and rationale.
 - `winnow verify` — a DOI or every DOI in a text file, with identity, match

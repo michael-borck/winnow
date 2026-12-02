@@ -125,7 +125,15 @@ export function formatSourcesExport(
   )}\n`;
 }
 
-export function formatCsv(sources: RankedSource[]): string {
+export interface CsvColumn {
+  name: string;
+  value: (item: RankedSource) => string;
+}
+
+export function formatCsv(
+  sources: RankedSource[],
+  extraColumns: CsvColumn[] = [],
+): string {
   const header = [
     'rank',
     'selected',
@@ -141,6 +149,7 @@ export function formatCsv(sources: RankedSource[]): string {
     'citability',
     'citation_count',
     'providers',
+    ...extraColumns.map((column) => column.name),
   ];
 
   const lines = [header.join(',')];
@@ -161,6 +170,7 @@ export function formatCsv(sources: RankedSource[]): string {
         item.citability,
         item.source.citationCount ?? '',
         item.providers.map((provider) => `${provider.provider}:${provider.rank}`).join(';'),
+        ...extraColumns.map((column) => column.value(item)),
       ]
         .map(csvCell)
         .join(','),

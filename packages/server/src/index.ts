@@ -34,6 +34,7 @@ import {
   hashSnapshot,
   snapshotForRankedSources,
   type RetrievalPayload,
+  type ModelProgress,
   recordExtractionValue,
   recordScreeningDecision,
   registerCslStyle,
@@ -599,15 +600,70 @@ app.post('/api/review', async (req, res) => {
     return;
   }
 
+  // A model draft takes minutes on a local model. A client that accepts NDJSON
+  // gets progress events while it runs and the result as the last line; the
+  // connection closing cancels the model request.
+  const streaming =
+    writer === 'model' &&
+    (req.get('accept') ?? '').includes('application/x-ndjson');
+  const cancel = new AbortController();
+  res.on('close', () => {
+    if (!res.writableFinished) cancel.abort();
+  });
+  const startedAt = Date.now();
+  let lastEvent = 0;
+  const event = (data: Record<string, unknown>) => {
+    if (!streaming || res.writableEnded) return;
+    if (!res.headersSent) {
+      res.status(200);
+      res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-store');
+      res.flushHeaders();
+    }
+    res.write(`${JSON.stringify(data)}\n`);
+  };
+  const progress =
+    (stage: 'draft' | 'support') =>
+    (update: ModelProgress) => {
+      const now = Date.now();
+      if (now - lastEvent < 400) return;
+      lastEvent = now;
+      event({
+        type: 'progress',
+        stage,
+        phase: update.phase,
+        chunks: update.chunks,
+        elapsedMs: now - startedAt,
+      });
+    };
+  const reply = (status: number, data: Record<string, unknown>) => {
+    if (res.writableEnded) return;
+    if (streaming && res.headersSent) {
+      event(status >= 400 ? { type: 'error', status, ...data } : { type: 'done', ...data });
+      res.end();
+      return;
+    }
+    res.status(status).json(data);
+  };
+
   try {
     const bundle = buildEvidenceBundle(project.db, body.runId, fieldList);
     if (!bundle.claims.length) {
-      res.status(409).json({
+      reply(409, {
         error: 'No confirmed evidence with quotes. Run extraction first.',
       });
       return;
     }
 
+    event({
+      type: 'progress',
+      stage: 'draft',
+      phase: 'waiting',
+      chunks: 0,
+      elapsedMs: 0,
+      sources: bundle.counts.withEvidence,
+      claims: bundle.counts.claims,
+    });
     const raw =
       writer === 'model'
         ? await generateModelDraft(bundle, {
@@ -615,18 +671,34 @@ app.post('/api/review', async (req, res) => {
             model: modelName!,
             ...(apiKey ? { apiKey } : {}),
             mode: 'review',
+            onProgress: progress('draft'),
+            signal: cancel.signal,
           })
         : generateTemplateDraft(bundle);
     let checked = checkDraft(bundle, raw);
 
     if (body.support) {
+      const kept = checked.sentences.filter(
+        (item) => item.status === 'kept' || item.status === 'kept_marked',
+      ).length;
+      event({
+        type: 'progress',
+        stage: 'support',
+        phase: 'waiting',
+        chunks: 0,
+        elapsedMs: Date.now() - startedAt,
+        sentences: kept,
+      });
       const outcome = await applySupportCheck(checked, bundle, {
         baseUrl,
         model: supportModel!,
         ...(apiKey ? { apiKey } : {}),
+        onProgress: progress('support'),
+        signal: cancel.signal,
       });
       checked = outcome.draft;
     }
+    if (cancel.signal.aborted) return;
 
     checked.fields = fieldList;
     checked.citationStyle = styleName;
@@ -642,7 +714,7 @@ app.post('/api/review', async (req, res) => {
       bundle,
       basis: checked.basis,
     });
-    res.json({
+    reply(200, {
       draftId: row.id,
       kept: checked.sentences.filter((item) => item.status === 'kept').length,
       marked: checked.sentences.filter(
@@ -656,17 +728,17 @@ app.post('/api/review', async (req, res) => {
         : { warning: `Evidence bundle sent to ${hostOf(baseUrl)}` }),
     });
   } catch (error) {
+    if (cancel.signal.aborted) return;
+    const message = error instanceof Error ? error.message : String(error);
     if (error instanceof CitationError) {
-      res.status(400).json({ error: error.message });
+      reply(400, { error: message });
       return;
     }
     if (error instanceof ModelError) {
-      res.status(502).json({ error: error.message });
+      reply(502, { error: message });
       return;
     }
-    res.status(409).json({
-      error: error instanceof Error ? error.message : String(error),
-    });
+    reply(409, { error: message });
   }
 });
 

@@ -86,6 +86,9 @@ import {
   RerunError,
   restoreHeldSentence,
   runCitationChase,
+  runChase,
+  describeChaseLinks,
+  type ChaseDirection,
   runSourceCounts,
   saveBrief,
   saveDraft,
@@ -259,6 +262,22 @@ interface CounterCliOptions {
   serperKey?: string;
   searxngUrl?: string;
   fallbackOrder?: string;
+}
+
+interface ChaseCliOptions {
+  of?: string[];
+  fromIncluded?: boolean;
+  backward?: boolean;
+  forward?: boolean;
+  run?: string;
+  carry: boolean;
+  limit: string;
+  perSeed: string;
+  format: string;
+  out?: string;
+  mailto?: string;
+  openAlexKey?: string;
+  s2Key?: string;
 }
 
 interface QueueCliOptions {
@@ -1405,6 +1424,218 @@ program
   });
 
 program
+  .command('chase [project]')
+  .description(
+    'Backward and forward citation searching: the papers a seed cites and the papers that cite it',
+  )
+  .option('--of <doi>', 'seed DOI (repeat for several)', collectValues, [])
+  .option('--from-included', 'use every included source in the run as a seed')
+  .option('--backward', 'only the seeds\' reference lists')
+  .option('--forward', 'only the papers that cite the seeds')
+  .option('--run <run-id>', 'run whose included sources are seeds and carried over (default: latest)')
+  .option('--no-carry', 'do not carry the run\'s included sources into the chase run')
+  .option('--limit <n>', 'maximum new sources to keep', '50')
+  .option('--per-seed <n>', 'citing papers to fetch per seed, most cited first', '50')
+  .option('--format <format>', 'table, json or csv', 'table')
+  .option('--out <file>', 'write output to a file')
+  .option('--mailto <email>', 'polite-pool email for scholarly APIs')
+  .option('--openalex-key <key>', 'OpenAlex API key (or set OPENALEX_API_KEY)')
+  .option('--s2-key <key>', 'Semantic Scholar API key (or set SEMANTIC_SCHOLAR_API_KEY)')
+  .action(async (projectArg: string | undefined, options: ChaseCliOptions) => {
+    const format = parseFormat(options.format, ['table', 'json', 'csv']);
+    const limit = parseLimit(options.limit);
+    const perSeed = parseLimit(options.perSeed);
+    const root = await requireProjectRoot(projectArg);
+    const project = await openProject(root);
+
+    try {
+      const baseRun = options.run
+        ? getRun(project.db, options.run)
+        : getLatestRun(project.db);
+      if (options.run && !baseRun) {
+        throw new UsageError(`Run not found: ${options.run}`);
+      }
+
+      const included = baseRun
+        ? includedSources(project.db, baseRun.id)
+        : [];
+      const seeds = [...(options.of ?? [])];
+      if (options.fromIncluded) {
+        if (!baseRun) {
+          throw new UsageError('--from-included needs a run with screening decisions');
+        }
+        const withDoi = included.filter((item) => item.source.doi);
+        if (!withDoi.length) {
+          throw new UsageError(
+            `Run ${baseRun.id} has no included sources with a DOI. Screen it first, or give seeds with --of.`,
+          );
+        }
+        const skipped = included.length - withDoi.length;
+        if (skipped) {
+          process.stderr.write(
+            `winnow: ${skipped} included source(s) have no DOI and are not used as seeds\n`,
+          );
+        }
+        seeds.push(...withDoi.map((item) => item.source.doi!));
+      }
+      if (!seeds.length) {
+        throw new UsageError('Chase needs seeds: give --of <doi> or --from-included');
+      }
+
+      const directions: ChaseDirection[] =
+        options.backward && !options.forward
+          ? ['backward']
+          : options.forward && !options.backward
+            ? ['forward']
+            : ['backward', 'forward'];
+      const carry = options.carry ? included : [];
+      const mailto = options.mailto?.trim() || process.env.WINNOW_MAILTO;
+      const openAlexKey =
+        options.openAlexKey?.trim() || process.env.OPENALEX_API_KEY;
+      const s2Key =
+        options.s2Key?.trim() || process.env.SEMANTIC_SCHOLAR_API_KEY;
+
+      process.stderr.write(
+        `winnow: chasing ${directions.join(' and ')} from ${seeds.length} seed(s)…\n`,
+      );
+      const result = await runChase(seeds, {
+        directions,
+        limit,
+        perSeed,
+        mailto,
+        openAlexApiKey: openAlexKey,
+        s2ApiKey: s2Key,
+        carry,
+      });
+
+      const snapshot = snapshotForRankedSources(
+        result.runId,
+        result.query,
+        result.sources,
+      );
+      createRun(project.db, {
+        id: result.runId,
+        query: result.query,
+        config: {
+          polarity: 'chase',
+          chase: {
+            directions,
+            baseRun: baseRun?.id ?? null,
+            carried: result.carried,
+            seeds: result.seeds,
+            links: result.links,
+            perSeed,
+          },
+          limit,
+          mailto: mailto ?? null,
+          openAlexKeyConfigured: Boolean(openAlexKey),
+          s2KeyConfigured: Boolean(s2Key),
+        },
+      });
+      const payloadFailures = await savePayloads(
+        project.db,
+        project.root,
+        result.runId,
+        result.payloads,
+      );
+      saveRunSources(project.db, result.runId, result.query, result.sources);
+      finishRun(project.db, result.runId, {
+        outputSha256: hashSnapshot(snapshot),
+        stages: {
+          retrieve:
+            result.failures.length || payloadFailures.length ? 'partial' : 'ok',
+          verify: 'ok',
+          rank: 'ok',
+        },
+        componentHealth: {
+          failed: result.failures.length > 0 || payloadFailures.length > 0,
+          failures: [...result.failures, ...payloadFailures],
+        },
+      });
+      recordAuditEvent(project.db, {
+        runId: result.runId,
+        actor: 'system',
+        action: 'chase',
+        payload: {
+          directions,
+          seeds: result.seeds.map((seed) => seed.doi),
+          carried: result.carried,
+          kept: result.sources.length - result.carried,
+          notKept: result.notKept,
+          failures: result.failures,
+        },
+      });
+
+      const foundVia = (item: (typeof result.sources)[number]) =>
+        describeChaseLinks(result.links[item.source.id], result.seeds);
+      const output =
+        format === 'json'
+          ? `${JSON.stringify(
+              {
+                ...(JSON.parse(formatSearchJson(result)) as Record<string, unknown>),
+                seeds: result.seeds,
+                links: result.links,
+                carried: result.carried,
+                notKept: result.notKept,
+              },
+              null,
+              2,
+            )}\n`
+          : format === 'csv'
+            ? formatCsv(result.sources, [{ name: 'found_via', value: foundVia }])
+            : `${formatTable(result.sources, true)}\n${chaseLinksTable(result, foundVia)}`;
+      await emit(output, options.out);
+
+      for (const seed of result.seeds) {
+        const parts: string[] = [];
+        if (seed.backward) {
+          parts.push(
+            seed.backward.provider
+              ? `cites ${seed.backward.found}`
+              : 'no reference list in OpenAlex or Semantic Scholar',
+          );
+        }
+        if (seed.forward) {
+          parts.push(
+            `cited by ${seed.forward.found}${
+              seed.forward.total != null && seed.forward.total > seed.forward.found
+                ? ` of ${seed.forward.total}`
+                : ''
+            }`,
+          );
+        }
+        const notes = seed.failures.length ? ` (${seed.failures.join('; ')})` : '';
+        process.stderr.write(`  ${seed.label}: ${parts.join(', ')}${notes}\n`);
+      }
+      const kept = result.sources.length - result.carried;
+      process.stderr.write(
+        `chase run ${result.runId} saved: ${kept} new source(s)` +
+          (result.carried
+            ? `, plus ${result.carried} included source(s) carried from ${baseRun?.id}`
+            : '') +
+          (result.notKept
+            ? `; ${result.notKept} more not kept (raise --limit to keep them)`
+            : '') +
+          '\n',
+      );
+      process.stderr.write(
+        `Next: winnow screen --run ${result.runId}. It is now the latest run; ` +
+          'earlier screening decisions, evidence and stance labels carry over.\n',
+      );
+      for (const failure of payloadFailures) {
+        process.stderr.write(
+          `winnow: payload ${failure.provider} not stored: ${failure.message}\n`,
+        );
+      }
+      if (result.failures.length || payloadFailures.length) process.exitCode = 1;
+      else if (kept === 0) process.exitCode = 3;
+      else process.exitCode = 0;
+    } finally {
+      project.db.close();
+    }
+  });
+
+program
   .command('queue [project]')
   .description('List held sentences and restore or accept them')
   .option('--draft <id>', 'draft id (default: latest)')
@@ -2056,6 +2287,39 @@ async function resolveProjectRoot(explicit?: string): Promise<string | null> {
     throw new UsageError(`Not a Winnow project: ${explicit}`);
   }
   return findProject(process.cwd());
+}
+
+function collectValues(value: string, previous: string[]): string[] {
+  return [...previous, value];
+}
+
+function includedSources(
+  db: Parameters<typeof loadRunSources>[0],
+  runId: string,
+): RankedSource[] {
+  const decisions = new Map(
+    loadScreeningState(db, runId, { all: true }).sources.map((item) => [
+      item.source.id,
+      item.decision,
+    ]),
+  );
+  return loadRunSources(db, runId)
+    .filter((item) => decisions.get(item.source.id) === 'include')
+    .map((item) => ({
+      ...item,
+      citability: citability(item.verification),
+    }));
+}
+
+function chaseLinksTable(
+  result: { sources: RankedSource[]; carried: number },
+  foundVia: (item: RankedSource) => string,
+): string {
+  const rows = result.sources
+    .slice(result.carried)
+    .map((item) => `${String(item.rank).padStart(4)}  ${foundVia(item)}`)
+    .filter((line) => line.trim().length > 4);
+  return rows.length ? `\nHow each new source was found:\n${rows.join('\n')}\n` : '';
 }
 
 async function requireProjectRoot(explicit?: string): Promise<string> {

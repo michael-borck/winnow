@@ -1,7 +1,9 @@
-import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
   apiGet,
   apiPost,
+  apiPostWithProgress,
+  type DraftProgress,
   initSession,
   type DraftDetail,
   type DraftSummary,
@@ -858,6 +860,45 @@ function EvidenceCard({
   );
 }
 
+function DraftProgressLine({
+  progress,
+  elapsedMs,
+  model,
+}: {
+  progress: DraftProgress | null;
+  elapsedMs: number;
+  model: string;
+}) {
+  const seconds = Math.floor(elapsedMs / 1000);
+  const elapsed =
+    seconds >= 60 ? `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, '0')}s` : `${seconds}s`;
+  const support = progress?.stage === 'support';
+  let status: string;
+  if (!progress || progress.phase === 'waiting') {
+    status = support
+      ? `Checking support for ${progress?.sentences ?? 'the'} kept sentences…`
+      : progress?.claims != null
+        ? `Sending ${progress.claims} claims from ${progress.sources ?? 0} sources to ${model}; waiting for the model to start…`
+        : `Waiting for ${model} to start…`;
+  } else if (progress.phase === 'thinking') {
+    status = `${support ? 'Support check' : model}: thinking… ${progress.chunks} tokens`;
+  } else {
+    status = `${support ? 'Support check' : model}: writing… ${progress.chunks} tokens`;
+  }
+  return (
+    <div className="progress" role="status" aria-live="polite">
+      <span className="spinner" aria-hidden="true" />
+      <span>{status}</span>
+      <span className="muted">{elapsed}</span>
+      {elapsedMs > 20_000 && (!progress || progress.phase === 'waiting') ? (
+        <span className="muted small">
+          A local model can take a minute or two to load and read the evidence.
+        </span>
+      ) : null}
+    </div>
+  );
+}
+
 function DraftsTab({ runId }: { runId: string }) {
   const [drafts, setDrafts] = useState<DraftSummary[]>([]);
   const [selected, setSelected] = useState<string | null>(null);
@@ -874,8 +915,22 @@ function DraftsTab({ runId }: { runId: string }) {
   const [cslName, setCslName] = useState<string | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
+  const [progress, setProgress] = useState<DraftProgress | null>(null);
+  const [startedAt, setStartedAt] = useState<number | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const cancelRef = useRef<AbortController | null>(null);
   const [error, setError] = useState<string | null>(null);
   const remoteModel = !isLocalBaseUrl(baseUrl);
+
+  // Tick once a second while a draft runs, so the elapsed time moves even
+  // while the model reads the prompt and sends nothing.
+  useEffect(() => {
+    if (startedAt == null) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [startedAt]);
+
+  useEffect(() => () => cancelRef.current?.abort(), []);
 
   useEffect(() => {
     let cancelled = false;
@@ -923,8 +978,15 @@ function DraftsTab({ runId }: { runId: string }) {
     setGenerating(true);
     setError(null);
     setWarning(null);
+    setProgress(null);
+    const controller = new AbortController();
+    cancelRef.current = controller;
+    if (writer === 'model') {
+      setStartedAt(Date.now());
+      setNow(Date.now());
+    }
     try {
-      const result = await apiPost<ReviewResponse>('/api/review', {
+      const result = await apiPostWithProgress<ReviewResponse>('/api/review', {
         runId,
         style,
         writer,
@@ -937,7 +999,7 @@ function DraftsTab({ runId }: { runId: string }) {
           : {}),
         support: writer === 'model' && support,
         ...(cslXml ? { csl: cslXml } : {}),
-      });
+      }, setProgress, controller.signal);
       const list = await apiGet<{ drafts: DraftSummary[] }>(
         `/api/drafts?run=${encodeURIComponent(runId)}`,
       );
@@ -945,10 +1007,18 @@ function DraftsTab({ runId }: { runId: string }) {
       setSelected(result.draftId);
       if (result.warning) setWarning(result.warning);
     } catch (err) {
-      setError(errorText(err));
+      if (controller.signal.aborted) setWarning('Draft cancelled. Nothing was saved.');
+      else setError(errorText(err));
     } finally {
+      cancelRef.current = null;
       setGenerating(false);
+      setStartedAt(null);
+      setProgress(null);
     }
+  }
+
+  function cancelDraft(): void {
+    cancelRef.current?.abort();
   }
 
   async function loadCsl(event: ChangeEvent<HTMLInputElement>): Promise<void> {
@@ -996,6 +1066,11 @@ function DraftsTab({ runId }: { runId: string }) {
         >
           {generating ? 'Generating…' : 'Generate review'}
         </button>
+        {generating && writer === 'model' ? (
+          <button type="button" className="ghost" onClick={cancelDraft}>
+            Cancel
+          </button>
+        ) : null}
         <label>
           Writer
           <select value={writer} onChange={(event) => setWriter(event.target.value)}>
@@ -1069,6 +1144,13 @@ function DraftsTab({ runId }: { runId: string }) {
           API keys come from the server environment. The evidence bundle leaves
           this machine if the base URL is not localhost.
         </p>
+      ) : null}
+      {generating && startedAt != null ? (
+        <DraftProgressLine
+          progress={progress}
+          elapsedMs={Math.max(0, now - startedAt)}
+          model={model.trim()}
+        />
       ) : null}
       {warning ? <p className="warning">{warning}</p> : null}
 

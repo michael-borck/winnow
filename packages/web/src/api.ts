@@ -173,3 +173,67 @@ export async function apiPost<T>(
   }
   return (await response.json()) as T;
 }
+
+export interface DraftProgress {
+  stage: 'draft' | 'support';
+  phase: 'waiting' | 'thinking' | 'writing';
+  chunks: number;
+  elapsedMs: number;
+  sources?: number;
+  claims?: number;
+  sentences?: number;
+}
+
+/**
+ * POST that reads NDJSON progress events until the final result. The server
+ * falls back to a plain JSON reply for requests that finish at once (the
+ * template writer, validation errors), so both are handled.
+ */
+export async function apiPostWithProgress<T>(
+  path: string,
+  body: unknown,
+  onProgress: (progress: DraftProgress) => void,
+  signal?: AbortSignal,
+): Promise<T> {
+  const response = await fetch(path, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      Accept: 'application/x-ndjson, application/json',
+      'x-winnow-token': sessionToken,
+    },
+    body: JSON.stringify(body),
+    signal,
+  });
+  const type = response.headers.get('content-type') ?? '';
+  if (!type.includes('application/x-ndjson') || !response.body) {
+    const data = (await response.json().catch(() => ({}))) as T & {
+      error?: string;
+    };
+    if (!response.ok) {
+      throw new Error(data.error ?? `Request failed: ${response.status}`);
+    }
+    return data;
+  }
+
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    buffer += decoder.decode(value, { stream: !done });
+    let newline = buffer.indexOf('\n');
+    while (newline >= 0) {
+      const line = buffer.slice(0, newline).trim();
+      buffer = buffer.slice(newline + 1);
+      newline = buffer.indexOf('\n');
+      if (!line) continue;
+      const event = JSON.parse(line) as { type: string; error?: string } & Record<string, unknown>;
+      if (event.type === 'progress') onProgress(event as unknown as DraftProgress);
+      else if (event.type === 'error') throw new Error(event.error ?? 'Request failed');
+      else if (event.type === 'done') return event as unknown as T;
+    }
+    if (done) break;
+  }
+  throw new Error('The server closed the connection before the draft finished');
+}

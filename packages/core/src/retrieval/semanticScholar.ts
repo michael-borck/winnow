@@ -5,7 +5,7 @@ import type {
   RetrievedCandidate,
 } from '../types.js';
 import { sourceIdFor } from '../text/ids.js';
-import { fetchJson } from './http.js';
+import { fetchJson, type FetchLike } from './http.js';
 
 interface SemanticScholarPaper {
   paperId?: string;
@@ -21,6 +21,7 @@ interface SemanticScholarPaper {
 
 interface SemanticScholarCitation {
   citingPaper?: SemanticScholarPaper;
+  citedPaper?: SemanticScholarPaper;
   contexts?: string[];
 }
 
@@ -33,6 +34,7 @@ export interface CitationChaseOptions {
   baseUrl?: string;
   apiKey?: string;
   mailto?: string;
+  fetchImpl?: FetchLike;
 }
 
 export interface CitationChaseProviderResult {
@@ -59,7 +61,7 @@ export async function fetchCitationCandidates(
   const { body, text, url: finalUrl } = await fetchJson(
     url.toString(),
     'semantic_scholar',
-    { apiKey: options.apiKey, timeoutMs: 25_000 },
+    { apiKey: options.apiKey, timeoutMs: 25_000, fetchImpl: options.fetchImpl },
   );
   const payload: RetrievalPayload = {
     id: `payload-${randomUUID()}`,
@@ -79,6 +81,55 @@ export async function fetchCitationCandidates(
     }),
   );
 
+  return { candidates, payload };
+}
+
+/**
+ * A paper's reference list (backward chasing). Semantic Scholar withholds
+ * some publishers' lists; the result is then empty, not an error.
+ */
+export async function fetchReferenceCandidates(
+  doi: string,
+  options: CitationChaseOptions,
+): Promise<CitationChaseProviderResult> {
+  const baseUrl =
+    options.baseUrl ?? 'https://api.semanticscholar.org/graph/v1';
+  const url = new URL(
+    `${baseUrl.replace(/\/+$/, '')}/paper/DOI:${encodeURIComponent(doi)}/references`,
+  );
+  url.searchParams.set(
+    'fields',
+    'title,abstract,authors,year,externalIds,url,citationCount,venue,contexts',
+  );
+  url.searchParams.set('limit', String(clamp(options.limit, 1, 1000)));
+
+  const { body, text, url: finalUrl } = await fetchJson(
+    url.toString(),
+    'semantic_scholar',
+    { apiKey: options.apiKey, timeoutMs: 25_000, fetchImpl: options.fetchImpl },
+  );
+  const payload: RetrievalPayload = {
+    id: `payload-${randomUUID()}`,
+    provider: 'semantic_scholar',
+    query: `references of ${doi}`,
+    url: finalUrl,
+    fetchedAt: new Date().toISOString(),
+    body: text,
+  };
+  const data = body as SemanticScholarResponse;
+  const candidates: RetrievedCandidate[] = [];
+  (data.data ?? []).forEach((item, index) => {
+    const source = item.citedPaper
+      ? mapPaper(item.citedPaper, item.contexts)
+      : null;
+    if (!source) return;
+    candidates.push({
+      source,
+      provider: 'semantic_scholar',
+      providerRank: index + 1,
+      payloadId: payload.id,
+    });
+  });
   return { candidates, payload };
 }
 
@@ -172,9 +223,15 @@ function termAppears(text: string, term: string): boolean {
 function mapCitingPaper(
   citation: SemanticScholarCitation,
 ): AcademicSource | null {
-  const paper = citation.citingPaper;
-  if (!paper) return null;
+  return citation.citingPaper
+    ? mapPaper(citation.citingPaper, citation.contexts)
+    : null;
+}
 
+function mapPaper(
+  paper: SemanticScholarPaper,
+  contexts: string[] | undefined,
+): AcademicSource | null {
   const title = paper.title?.trim();
   if (!title) return null;
 
@@ -199,7 +256,7 @@ function mapCitingPaper(
       paper.citationCount != null ? 'semantic_scholar' : undefined,
     citationCollectedAt:
       paper.citationCount != null ? new Date().toISOString() : undefined,
-    citationContexts: citation.contexts?.filter(Boolean) ?? [],
+    citationContexts: contexts?.filter(Boolean) ?? [],
     sourceProvider: 'semantic_scholar',
   };
 }

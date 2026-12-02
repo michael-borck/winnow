@@ -253,7 +253,8 @@ describe('model writer', () => {
     expect(messages[1]?.content).toContain('"opposes":1');
     expect(messages[1]?.content).toContain('Thesis: Retrieval improves accuracy.');
     expect(messages[1]?.content).toContain('"label":"Lovelace, 2024"');
-    expect(messages[0]?.content).toContain('Counter-evidence');
+    expect(messages[1]?.content).toContain('"section":"Counter-evidence"');
+    expect(messages[0]?.content).toContain('never Supporting evidence');
     expect(messages[0]?.content).toContain('Do not repeat the evidence back.');
   });
 
@@ -333,6 +334,34 @@ describe('citation tokens', () => {
       'Retrieval improves accuracy {{cite:doi:10.1/a}}.',
     );
     expect(checkDraft(evidence, draft).sentences[0]?.status).toBe('kept');
+  });
+
+  it('checks a cited coverage sentence as evidence', () => {
+    const evidence = bundle();
+    const draft = parseModelDraft(
+      {
+        sentences: [
+          {
+            text: 'Retrieval improves accuracy.',
+            type: 'coverage',
+            section: 'Evidence',
+            citations: ['doi:10.1/a'],
+            quotes: [
+              {
+                sourceId: 'doi:10.1/a',
+                quote: 'The results show that retrieval improves accuracy.',
+              },
+            ],
+            coverage: { included: 1 },
+          },
+        ],
+      },
+      evidence,
+      { baseUrl: 'http://localhost:1', model: 'mock', mode: 'review' },
+    );
+
+    expect(draft.sentences[0]?.type).toBe('evidence');
+    expect(draft.sentences[0]?.text).toContain('{{cite:doi:10.1/a}}');
   });
 });
 

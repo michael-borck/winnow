@@ -3,6 +3,35 @@
 All notable changes to Winnow are documented here. The format follows Keep a
 Changelog, and the project uses semantic versioning.
 
+## [Unreleased]
+
+### Added
+
+- `winnow chase`: backward and forward citation searching. Seeds are DOIs
+  (`--of`, repeatable) or a run's included sources (`--from-included`).
+  References and citing papers come from OpenAlex, with Semantic Scholar as a
+  fallback. The run carries the included sources over, ranks papers found from
+  several seeds first, and records how each new source was found.
+- The desktop and web Drafts tab shows progress while a model draft runs:
+  elapsed time, whether the model is loading, thinking or writing, and a token
+  count. A Cancel button stops the model request.
+- `POST /api/review` streams NDJSON progress events when the client accepts
+  `application/x-ndjson`; other clients get the same JSON reply as before.
+
+### Fixed
+
+- Argument drafts place each sentence by the stance labels of the sources it
+  cites (check 7). An opposing source's evidence is moved to
+  Counter-evidence, a sentence citing both sides to Synthesis, and a
+  one-source synthesis to its side. Sections render in the argument's order,
+  and the draft header counts the moved sentences. The model prompt now gives
+  each source's section. A framing sentence under an evidence section is
+  dropped.
+- A model sentence labelled coverage or framing that cites sources is checked
+  as evidence. Small models used these labels for claims, which then passed
+  without a quote check and rendered without a citation.
+- A sentence that repeats an earlier one word for word is dropped (check 8).
+
 ## [1.2.1] - 2026-12-02
 
 ### Fixed
