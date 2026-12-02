@@ -26,6 +26,47 @@ const SENTENCE_TYPES = new Set<DraftSentenceType>([
   'framing',
 ]);
 
+/** JSON schema for the draft, used to constrain output where supported. */
+export const MODEL_DRAFT_SCHEMA = {
+  type: 'object',
+  properties: {
+    title: { type: 'string' },
+    sentences: {
+      type: 'array',
+      minItems: 1,
+      items: {
+        type: 'object',
+        properties: {
+          text: { type: 'string' },
+          type: {
+            type: 'string',
+            enum: ['evidence', 'synthesis', 'coverage', 'framing'],
+          },
+          section: { type: 'string' },
+          citations: { type: 'array', items: { type: 'string' } },
+          quotes: {
+            type: 'array',
+            items: {
+              type: 'object',
+              properties: {
+                sourceId: { type: 'string' },
+                quote: { type: 'string' },
+              },
+              required: ['sourceId', 'quote'],
+            },
+          },
+          coverage: {
+            type: 'object',
+            additionalProperties: { type: 'number' },
+          },
+        },
+        required: ['text', 'type', 'section', 'citations', 'quotes'],
+      },
+    },
+  },
+  required: ['title', 'sentences'],
+} as const;
+
 export function buildModelMessages(
   bundle: EvidenceBundle,
   options: ModelWriterOptions,
@@ -41,84 +82,119 @@ export function buildModelMessages(
     unlabelled: bundle.sources.filter((source) => !source.stance).length,
   };
 
-  const payload = {
-    task: options.mode,
-    thesis: options.thesis ?? null,
-    question: bundle.brief?.question ?? null,
-    counts: {
-      ...bundle.counts,
-      ...stanceCounts,
-    },
-    sources: bundle.sources.map((source) => ({
-      id: source.id,
-      title: source.title,
-      authors: source.authors,
-      year: source.year,
-      venue: source.venue ?? null,
-      stance: source.stance ?? null,
-    })),
-    claims: bundle.claims.map((claim) => ({
-      id: claim.id,
-      sourceId: claim.sourceId,
-      authors: claim.authors,
-      year: claim.year,
-      field: claim.field,
-      value: claim.value,
-      quote: claim.quote,
-      location: claim.location ?? null,
-      stance: claim.stance ?? null,
-    })),
-    output: {
-      title: 'string',
-      sentences: [
-        {
-          text: 'string; use {{cite:SOURCE_ID}} where a citation belongs',
-          type: 'evidence | synthesis | coverage | framing',
-          section: 'string',
-          citations: ['SOURCE_ID'],
-          quotes: [
-            {
-              sourceId: 'SOURCE_ID',
-              quote: 'exact quote copied from a bundle claim',
-              location: 'optional',
-            },
-          ],
-          coverage: { optional: 'counts used by a coverage sentence' },
-        },
-      ],
-    },
-    rules: [
-      'Use only the bundled sources and claims. Do not add sources, studies, quotes, statistics or facts.',
-      'Every evidence sentence needs at least one citation and at least one quote copied verbatim from a claim.',
-      'Use {{cite:SOURCE_ID}} tokens in text; the citation list must contain the same source IDs.',
-      'Synthesis sentences need at least two distinct citations. Only claim disagreement when cited sources have differing stance labels.',
-      'Coverage sentences may use only the supplied counts and must include a coverage object whose values match the numbers in the sentence.',
-      'Framing sentences must contain no facts, numbers, study names or citations.',
-      options.mode === 'argue'
-        ? 'Use the sections Overview, Supporting evidence, Counter-evidence, Mixed evidence, Synthesis and What would change the conclusion.'
-        : 'Use the sections Overview, Evidence, Synthesis, Gaps and Conclusion.',
-      'Return JSON only, matching the output shape exactly.',
+  const sections =
+    options.mode === 'argue'
+      ? 'Overview, Supporting evidence, Counter-evidence, Mixed evidence, Synthesis, What would change the conclusion'
+      : 'Overview, Evidence, Synthesis, Gaps, Conclusion';
+
+  const rules = [
+    'Use only the sources and claims in the evidence. Do not add sources, studies, quotes, statistics or facts.',
+    'Every evidence sentence needs at least one citation and at least one quote copied verbatim from a claim\'s "quote".',
+    'Put {{cite:SOURCE_ID}} in the text where a citation belongs, and list the same source IDs in "citations".',
+    'SOURCE_ID is a source "id" such as "doi:10.1000/xyz". Never cite a claimId.',
+    'Synthesis sentences need at least two distinct citations. Only claim disagreement when the cited sources have different stance labels.',
+    'Coverage sentences may use only the supplied counts and must add a "coverage" object, e.g. {"included": 7}, whose values match the numbers in the sentence. Other sentence types have no "coverage".',
+    'Framing sentences contain no facts, numbers, study names or citations.',
+    `Use these sections, in order: ${sections}.`,
+    'Cover every source. Write in your own words; the quotes carry the evidence.',
+  ];
+
+  const outputShape = {
+    title: 'string',
+    sentences: [
+      {
+        text: 'sentence with {{cite:SOURCE_ID}}',
+        type: 'evidence | synthesis | coverage | framing',
+        section: 'section name',
+        citations: ['SOURCE_ID'],
+        quotes: [{ sourceId: 'SOURCE_ID', quote: 'exact quote from a claim' }],
+      },
     ],
   };
 
+  const system = [
+    'You are a careful literature review writer. You write only from the evidence the user supplies, and you never introduce a source, quote, statistic, study or fact that is not in it.',
+    '',
+    'Rules:',
+    ...rules.map((rule, index) => `${index + 1}. ${rule}`),
+    '',
+    `Respond with one JSON object and nothing else, shaped like this:`,
+    JSON.stringify(outputShape),
+    'Do not repeat the evidence back.',
+  ].join('\n');
+
+  // Compact, one record per line: small models copy large pretty-printed JSON
+  // back instead of answering it.
+  const sourceLines = bundle.sources.map((source) =>
+    JSON.stringify({
+      id: source.id,
+      label: citationLabel(source.authors, source.year),
+      title: source.title,
+      stance: source.stance ?? null,
+    }),
+  );
+  const claimLines = bundle.claims.map((claim) =>
+    JSON.stringify({
+      claimId: claim.id,
+      sourceId: claim.sourceId,
+      field: claim.field,
+      value: claim.value,
+      quote: claim.quote,
+    }),
+  );
+  const counts = { ...bundle.counts, ...stanceCounts };
+
+  const user = [
+    `Task: ${options.mode === 'argue' ? 'write an argument for and against the thesis' : 'write a literature review'}.`,
+    options.thesis ? `Thesis: ${options.thesis}` : null,
+    bundle.brief?.question ? `Question: ${bundle.brief.question}` : null,
+    `Counts: ${JSON.stringify(counts)}`,
+    '',
+    'Sources:',
+    ...sourceLines,
+    '',
+    'Claims:',
+    ...claimLines,
+    '',
+    `Now write the ${options.mode === 'argue' ? 'argument' : 'review'} as one JSON object with "title" and "sentences".`,
+  ]
+    .filter((line): line is string => line !== null)
+    .join('\n');
+
   return [
-    {
-      role: 'system',
-      content:
-        'You are a careful literature review writer. You write only from the supplied evidence bundle. Never introduce a source, quote, statistic, study or fact that is not in the bundle. Every evidence sentence must cite source IDs with {{cite:SOURCE_ID}} tokens and include a quote copied verbatim from the bundle. Coverage sentences may state only supplied counts. Framing sentences must contain no facts, numbers or citations. Return JSON only.',
-    },
-    {
-      role: 'user',
-      content: JSON.stringify(payload, null, 2),
-    },
+    { role: 'system', content: system },
+    { role: 'user', content: user },
   ];
+}
+
+function citationLabel(authors: string[], year?: number | null): string {
+  const surname = (name: string | undefined) => {
+    if (!name) return 'Unknown';
+    if (name.includes(',')) return name.split(',')[0]!.trim();
+    const parts = name.trim().split(/\s+/);
+    return parts[parts.length - 1] ?? name;
+  };
+  const first = surname(authors[0]);
+  const lead =
+    authors.length > 2
+      ? `${first} et al.`
+      : authors.length === 2
+        ? `${first} and ${surname(authors[1])}`
+        : first;
+  return `${lead}, ${year ?? 'n.d.'}`;
 }
 
 export async function generateModelDraft(
   bundle: EvidenceBundle,
   options: ModelWriterOptions,
 ): Promise<StructuredDraft> {
-  const raw = await chatJson(options, buildModelMessages(bundle, options));
+  const raw = await chatJson(
+    {
+      ...options,
+      schema: options.schema ?? (MODEL_DRAFT_SCHEMA as unknown as Record<string, unknown>),
+    },
+    buildModelMessages(bundle, options),
+  );
   return parseModelDraft(raw, bundle, options);
 }
 
@@ -137,7 +213,17 @@ export function parseModelDraft(
     throw new ModelError('Model output has no sentences');
   }
 
-  const sentences = rows.map((row, index) => parseSentence(row, index));
+  const sourceOfClaim = new Map(
+    bundle.claims.map((claim) => [claim.id, claim.sourceId]),
+  );
+  const sentences = rows.map((row, index) =>
+    normaliseClaimCitations(
+      parseSentence(row, index, (quote) =>
+        bundle.claims.find((claim) => claim.quote.trim() === quote)?.sourceId,
+      ),
+      sourceOfClaim,
+    ),
+  );
 
   return {
     id: `draft-${shortHash(
@@ -155,24 +241,32 @@ export function parseModelDraft(
   };
 }
 
-function parseSentence(raw: unknown, index: number): DraftSentence {
+type QuoteSourceLookup = (quote: string) => string | undefined;
+
+function parseSentence(
+  raw: unknown,
+  index: number,
+  sourceOfQuote: QuoteSourceLookup = () => undefined,
+): DraftSentence {
   const data = asRecord(raw, `sentence ${index + 1}`);
   const text = typeof data.text === 'string' ? data.text.trim() : '';
   if (!text) {
     throw new ModelError(`Model sentence ${index + 1} has no text`);
   }
 
-  if (
-    typeof data.type !== 'string' ||
-    !SENTENCE_TYPES.has(data.type as DraftSentenceType)
-  ) {
-    throw new ModelError(
-      `Model sentence ${index + 1} has an invalid type: ${JSON.stringify(data.type)}`,
-    );
-  }
+  // An unknown type (models invent ones like "counter-evidence") is checked
+  // as evidence, the strictest type: it is kept only if it has a citation and
+  // a verbatim quote. One bad label should not discard the whole draft.
+  const type: DraftSentenceType =
+    typeof data.type === 'string' &&
+    SENTENCE_TYPES.has(data.type as DraftSentenceType)
+      ? (data.type as DraftSentenceType)
+      : 'evidence';
 
   const citations = parseStringArray(data.citations, `sentence ${index + 1} citations`);
-  const quotes = parseQuotes(data.quotes, index);
+  const quotes = parseQuotes(data.quotes, index, (quote) =>
+    sourceOfQuote(quote) ?? (citations.length === 1 ? citations[0] : undefined),
+  );
   const coverage = parseCoverage(data.coverage);
   const section =
     typeof data.section === 'string' && data.section.trim()
@@ -182,13 +276,50 @@ function parseSentence(raw: unknown, index: number): DraftSentence {
   return {
     id: `sentence-${shortHash(text)}`,
     text,
-    type: data.type as DraftSentenceType,
+    type,
     section,
     citations,
     quotes,
     ...(coverage ? { coverage } : {}),
     status: 'kept',
     checks: [],
+  };
+}
+
+/**
+ * Small models sometimes cite a claim id where a source id belongs. Each claim
+ * belongs to exactly one source, so the mapping is unambiguous and the
+ * provenance checks still run on the result. They also often list citations
+ * without placing a {{cite:...}} token in the text.
+ */
+function normaliseClaimCitations(
+  sentence: DraftSentence,
+  sourceOfClaim: Map<string, string>,
+): DraftSentence {
+  const toSource = (id: string) => sourceOfClaim.get(id) ?? id;
+  let text = sentence.text.replace(
+    /\{\{cite:([^}]+)\}\}/g,
+    (_match, id: string) => `{{cite:${toSource(id.trim())}}}`,
+  );
+  const citations = [...new Set(sentence.citations.map(toSource))];
+  // A cited sentence with no token would render without its citation. Put
+  // the token before the closing punctuation; rendering fills in every listed
+  // source at the first token.
+  if (
+    citations.length &&
+    (sentence.type === 'evidence' || sentence.type === 'synthesis') &&
+    !/\{\{cite:[^}]+\}\}/.test(text)
+  ) {
+    text = text.replace(/\s*([.!?])?\s*$/, ` {{cite:${citations[0]}}}$1`);
+  }
+  return {
+    ...sentence,
+    text,
+    citations,
+    quotes: sentence.quotes.map((quote) => ({
+      ...quote,
+      sourceId: toSource(quote.sourceId),
+    })),
   };
 }
 
@@ -203,13 +334,30 @@ function parseStringArray(value: unknown, field: string): string[] {
     .filter(Boolean);
 }
 
-function parseQuotes(value: unknown, index: number): DraftQuote[] {
+function parseQuotes(
+  value: unknown,
+  index: number,
+  sourceOfQuote: QuoteSourceLookup,
+): DraftQuote[] {
   if (value == null) return [];
   if (!Array.isArray(value)) {
     throw new ModelError(`Model sentence ${index + 1} quotes must be an array`);
   }
 
   return value.map((quote, quoteIndex) => {
+    // Without enforced structured output some models give the quote text
+    // alone. Attribute it from the claim it copies, or the sentence's only
+    // citation; check 3 still requires it to be verbatim from that source.
+    if (typeof quote === 'string') {
+      const text = quote.trim();
+      const sourceId = text ? sourceOfQuote(text) : undefined;
+      if (!sourceId) {
+        throw new ModelError(
+          `Model sentence ${index + 1} quote ${quoteIndex + 1} has no source`,
+        );
+      }
+      return { sourceId, quote: text };
+    }
     const data = asRecord(quote, `sentence ${index + 1} quote ${quoteIndex + 1}`);
     if (typeof data.sourceId !== 'string' || !data.sourceId.trim()) {
       throw new ModelError(

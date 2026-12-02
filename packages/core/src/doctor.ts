@@ -281,12 +281,19 @@ async function checkModel(options: {
         durationMs,
       };
     }
+    const capabilities =
+      options.model && isLocalBaseUrl(options.baseUrl)
+        ? await ollamaCapabilities(options)
+        : [];
+    const thinking = capabilities.includes('thinking')
+      ? '; thinking model (Winnow drafts with thinking off unless --think)'
+      : '';
     return {
       name,
       status: 'ok',
       detail: `${models.length} model(s) available${
         options.model ? `; ${options.model} found` : ''
-      }`,
+      }${thinking}`,
       durationMs,
     };
   } catch (error) {
@@ -410,6 +417,29 @@ function withMailto(url: string, mailto: string | undefined): string {
   const parsed = new URL(url);
   parsed.searchParams.set('mailto', mailto.trim());
   return parsed.toString();
+}
+
+async function ollamaCapabilities(options: {
+  baseUrl: string;
+  model?: string;
+  fetchImpl: DoctorFetch;
+}): Promise<string[]> {
+  const root = options.baseUrl.replace(/\/+$/, '').replace(/\/v1$/, '');
+  try {
+    const response = await options.fetchImpl(`${root}/api/show`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ model: options.model }),
+      signal: AbortSignal.timeout(5_000),
+    });
+    if (!response.ok) return [];
+    const body = (await response.json()) as { capabilities?: unknown };
+    return Array.isArray(body.capabilities)
+      ? body.capabilities.filter((item): item is string => typeof item === 'string')
+      : [];
+  } catch {
+    return [];
+  }
 }
 
 function modelIds(body: unknown): string[] {

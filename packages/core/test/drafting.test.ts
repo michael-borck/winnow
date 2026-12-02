@@ -333,6 +333,37 @@ describe('template draft and checks', () => {
     db.close();
   });
 
+  it('renders each section heading once, in first-appearance order', async () => {
+    const { db, runId } = await projectWithEvidence();
+    const bundle = buildEvidenceBundle(db, runId, ['finding']);
+    const framing = (text: string, section: string) => ({
+      id: `sentence-${text}`,
+      text,
+      type: 'framing' as const,
+      section,
+      citations: [],
+      quotes: [],
+      status: 'kept' as const,
+      checks: [],
+    });
+    const draft = {
+      ...customDraft(bundle, framing('First point.', 'Overview')),
+      sentences: [
+        framing('First point.', 'Overview'),
+        framing('Second point.', 'Evidence'),
+        framing('Third point.', 'Overview'),
+      ],
+    };
+
+    const markdown = renderDraftMarkdown(bundle, draft);
+
+    expect(markdown.match(/## Overview/g)).toHaveLength(1);
+    expect(markdown.indexOf('Third point.')).toBeLessThan(
+      markdown.indexOf('## Evidence'),
+    );
+    db.close();
+  });
+
   it('stores the structured draft and markdown', async () => {
     const { db, runId } = await projectWithEvidence();
     const bundle = buildEvidenceBundle(db, runId, ['finding']);

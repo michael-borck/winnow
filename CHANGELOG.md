@@ -3,6 +3,43 @@
 All notable changes to Winnow are documented here. The format follows Keep a
 Changelog, and the project uses semantic versioning.
 
+## [Unreleased]
+
+### Fixed
+
+- Model drafts from a local Ollama model no longer lose most of the evidence.
+  Ollama's OpenAI-compatible endpoint truncated long prompts to the model's
+  default context (about 2,000 tokens for qwen3), so the model saw only the
+  last few sources. Winnow now calls Ollama's native API with a context window
+  sized to the prompt.
+- Model drafting no longer times out after 120 seconds. Responses stream, and a
+  request fails only after 90 seconds without output (30-minute overall cap).
+- Models that reject JSON mode (for example gemma4 on Ollama) or the thinking
+  setting are retried once without it.
+- Small local models no longer echo the evidence back instead of writing. The
+  prompt now gives rules and the output shape first and the evidence as one
+  compact record per line, and Ollama enforces the draft's JSON schema.
+- A model draft that cites claim IDs instead of source IDs is mapped back to
+  the sources, and a cited sentence with no `{{cite:...}}` token gets one, so
+  sentences are no longer dropped or rendered without a citation for that.
+- A quote given as plain text is attributed to the claim it copies, and a
+  sentence with an unknown type is checked as evidence; neither discards the
+  whole draft any more.
+- Draft headings appear once each; sentences are grouped by section.
+- `winnow review --brief` with `mode: argue` now writes an argument, as the
+  spec describes.
+- `winnow search --brief` with `counter: true` no longer says counter-evidence
+  is not implemented; it points to `--counter` and `winnow counter`.
+
+### Added
+
+- `--model-timeout <seconds>` and `WINNOW_MODEL_TIMEOUT` for `review` and
+  `argue`.
+- `--think` to let reasoning models think before writing. Thinking is off by
+  default.
+- A progress line while the model writes.
+- `winnow doctor --model` reports whether a local model is a thinking model.
+
 ## [1.2.0] - 2026-11-21
 
 ### Added

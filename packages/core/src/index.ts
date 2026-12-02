@@ -125,7 +125,11 @@ export {
   chatJson,
   parseJsonContent,
   ModelError,
+  DEFAULT_MODEL_IDLE_TIMEOUT_MS,
+  DEFAULT_MODEL_TIMEOUT_MS,
+  contextTokensFor,
   type ModelClientOptions,
+  type ModelProgress,
   type ChatMessage,
 } from './model/client.js';
 export {

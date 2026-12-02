@@ -23,6 +23,9 @@ systematic reviews. See
 
 **Website:** <https://winnow.borck.education>
 
+**Worked example:** [AI is not information systems](docs/examples/ai-not-is/README.md),
+a full run from search to a checked, model-written argument.
+
 ## Quick start
 
 ```bash
@@ -272,11 +275,26 @@ present in quotes or recomputed coverage counts, and synthesis shape. Check 6
 The model writer speaks to any OpenAI-compatible endpoint. The default is a
 local Ollama endpoint at `http://localhost:11434/v1`; use `--base-url` for LM
 Studio, llama.cpp or a remote provider. The model receives only the evidence
-bundle: no full corpus, no other sources. Malformed output is rejected, and
+bundle: no full corpus, no other sources. Malformed output is rejected; a
+sentence with an unknown type is checked as evidence, the strictest type, and
 every returned sentence still runs through checks 1–5. A non-local base URL
 requires `--allow-remote-model`; the CLI prints the host and the number of
 claims and sources it will send. The web UI uses an explicit consent checkbox
 before it will send the bundle to a remote endpoint.
+
+Model output is streamed. A request fails only when the model sends nothing
+for 90 seconds (`--model-timeout <seconds>` or `WINNOW_MODEL_TIMEOUT` to
+change it), with a 30-minute overall cap, so a slow local model that keeps
+writing is not cut off. Thinking is off by default: on small local reasoning
+models it can take minutes and crowd out the draft. `--think` turns it back on.
+If a model rejects JSON mode or the thinking setting, Winnow retries once
+without it.
+
+For a local Ollama endpoint, Winnow calls Ollama's native `/api/chat` and sets
+the context window to fit the evidence bundle. Ollama's OpenAI-compatible
+endpoint cannot set it and silently truncates long prompts to the model's
+default window. `winnow doctor --model <name>` reports whether a local model
+is a thinking model.
 
 `--support` adds a second, separate entailment pass. Each evidence sentence is
 checked against its quotes and labelled `supported`, `partial`, `unsupported`

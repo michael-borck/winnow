@@ -131,3 +131,87 @@ describe('review remote-model consent', () => {
     expect(result.stderr).toContain('--allow-remote-model');
   });
 });
+describe('review with a brief', () => {
+  async function seededProject(): Promise<string> {
+    const parent = await temporaryDirectory();
+    const project = await initProject('demo', parent);
+    const runId = 'run-review-2';
+    createRun(project.db, { id: runId, query: 'testing', config: {} });
+    saveRunSources(project.db, runId, 'testing', [source()]);
+    recordScreeningDecision(project.db, {
+      runId,
+      sourceId: 'doi:10.1/a',
+      decision: 'include',
+      relevance: 'core',
+      reviewer: 'ada',
+    });
+    recordExtraction(project.db, {
+      runId,
+      sourceId: 'doi:10.1/a',
+      field: 'finding',
+      value: 'Retrieval improves accuracy.',
+      quote: 'The results show that retrieval improves accuracy.',
+      reviewer: 'ada',
+    });
+    project.db.close();
+    return project.root;
+  }
+
+  it('writes an argument when the brief mode is argue', async () => {
+    const root = await seededProject();
+    const briefPath = path.join(root, 'briefs', 'argue.md');
+    const { mkdir, writeFile } = await import('node:fs/promises');
+    await mkdir(path.dirname(briefPath), { recursive: true });
+    await writeFile(
+      briefPath,
+      '---\nmode: argue\nthesis: Retrieval improves accuracy.\n---\n',
+    );
+    const stancePath = path.join(root, 'stance.csv');
+    await writeFile(stancePath, 'source_id,stance\ndoi:10.1/a,supports\n');
+    const labelled = await runCli([
+      'stance',
+      root,
+      '--run',
+      'run-review-2',
+      '--thesis',
+      'Retrieval improves accuracy.',
+      '--decisions',
+      stancePath,
+      '--reviewer',
+      'ada',
+    ]);
+    expect(labelled.code).toBe(0);
+
+    const result = await runCli([
+      'review',
+      root,
+      '--run',
+      'run-review-2',
+      '--brief',
+      briefPath,
+      '--no-save',
+    ]);
+
+    expect(result.stderr).toContain('brief mode is argue');
+    expect(result.code).toBe(0);
+    expect(result.stdout).toContain('# Argument: Retrieval improves accuracy.');
+  });
+
+  it('rejects a non-numeric model timeout', async () => {
+    const root = await seededProject();
+
+    const result = await runCli([
+      'review',
+      root,
+      '--writer',
+      'model',
+      '--model',
+      'test',
+      '--model-timeout',
+      'soon',
+    ]);
+
+    expect(result.code).toBe(2);
+    expect(result.stderr).toContain('Model timeout must be a positive number');
+  });
+});

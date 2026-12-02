@@ -766,8 +766,15 @@ export function renderDraftMarkdown(
     lines.push('');
   }
 
+  // Group by section in first-appearance order; models sometimes return to a
+  // section after leaving it, which would otherwise repeat the heading.
+  const sectionOrder = [...new Set(kept.map((item) => item.section))];
+  const grouped = sectionOrder.flatMap((name) =>
+    kept.filter((item) => item.section === name),
+  );
+
   let section = '';
-  for (const item of kept) {
+  for (const item of grouped) {
     if (item.section && item.section !== section) {
       section = item.section;
       lines.push(`## ${section}`, '');

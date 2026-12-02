@@ -108,6 +108,7 @@ import {
   ScreeningError,
   StanceError,
   type ExtractionSummary,
+  type ModelProgress,
   type ParsedBrief,
   type RankedSource,
   type RetrievalPayload,
@@ -204,6 +205,8 @@ interface ReviewCliOptions {
   out?: string;
   save: boolean;
   allowRemoteModel?: boolean;
+  modelTimeout?: string;
+  think?: boolean;
 }
 
 interface StanceCliOptions {
@@ -236,6 +239,8 @@ interface ArgueCliOptions {
   save: boolean;
   allowSuggested?: boolean;
   allowRemoteModel?: boolean;
+  modelTimeout?: string;
+  think?: boolean;
 }
 
 interface CounterCliOptions {
@@ -433,9 +438,10 @@ program
     const openAlexKey =
       options.openAlexKey?.trim() || process.env.OPENALEX_API_KEY;
 
-    if (parsedBrief?.brief.counter) {
+    if (parsedBrief?.brief.counter && !options.counter) {
       process.stderr.write(
-        'winnow: counter-evidence is not implemented yet; brief.counter ignored\n',
+        'winnow: brief asks for counter-evidence; add --counter, or run ' +
+          '`winnow counter` after screening. It is saved as a separate run.\n',
       );
     }
     if (parsedBrief?.brief.filters.languages.length) {
@@ -1003,6 +1009,11 @@ program
   .option('--model <name>', 'model name for --writer model')
   .option('--base-url <url>', 'OpenAI-compatible base URL', 'http://localhost:11434/v1')
   .option('--allow-remote-model', 'consent to sending model data to a non-local endpoint')
+  .option(
+    '--model-timeout <seconds>',
+    'give up after this many seconds without model output (default 90, or WINNOW_MODEL_TIMEOUT)',
+  )
+  .option('--think', 'let reasoning models think before writing (slower; off by default)')
   .option('--support', 'run a separate support entailment pass')
   .option('--support-model <name>', 'model for the support pass (default: --model)')
   .option('--style <style>', 'apa, vancouver or harvard', 'apa')
@@ -1011,6 +1022,11 @@ program
   .option('--out <file>', 'write output to a file')
   .option('--no-save', 'do not store the draft in the project database')
   .action(async (projectArg: string | undefined, options: ReviewCliOptions) => {
+    if (options.brief && (await briefMode(options.brief)) === 'argue') {
+      process.stderr.write('winnow: brief mode is argue; writing an argument\n');
+      await runArgue(projectArg, options);
+      return;
+    }
     const format = parseFormat(options.format, ['markdown', 'json']);
     const writer = parseFormat(options.writer ?? 'template', [
       'template',
@@ -1023,6 +1039,8 @@ program
           model: options.supportModel ?? options.model,
           baseUrl: options.baseUrl,
           allowRemoteModel: options.allowRemoteModel,
+          modelTimeout: options.modelTimeout,
+          think: options.think,
         })
       : undefined;
     const { style, xml: styleXml } = await resolveCitationStyle(options);
@@ -1098,6 +1116,7 @@ program
             mode: 'review',
           })
         : generateTemplateDraft(bundle, brief);
+      clearModelProgress();
       let checked = checkDraft(bundle, raw);
       if (supportModelOptions) {
         const outcome = await applySupportCheck(
@@ -1105,6 +1124,7 @@ program
           bundle,
           supportModelOptions,
         );
+        clearModelProgress();
         checked = outcome.draft;
         if (outcome.failed) {
           process.stderr.write(
@@ -1174,6 +1194,11 @@ program
   .option('--model <name>', 'model name for --writer model')
   .option('--base-url <url>', 'OpenAI-compatible base URL', 'http://localhost:11434/v1')
   .option('--allow-remote-model', 'consent to sending model data to a non-local endpoint')
+  .option(
+    '--model-timeout <seconds>',
+    'give up after this many seconds without model output (default 90, or WINNOW_MODEL_TIMEOUT)',
+  )
+  .option('--think', 'let reasoning models think before writing (slower; off by default)')
   .option('--support', 'run a separate support entailment pass')
   .option('--support-model <name>', 'model for the support pass (default: --model)')
   .option('--style <style>', 'apa, vancouver or harvard', 'apa')
@@ -1182,169 +1207,7 @@ program
   .option('--out <file>', 'write output to a file')
   .option('--no-save', 'do not store the draft in the project database')
   .option('--allow-suggested', 'use suggested stances where unconfirmed')
-  .action(async (projectArg: string | undefined, options: ArgueCliOptions) => {
-    const format = parseFormat(options.format, ['markdown', 'json']);
-    const writer = parseFormat(options.writer ?? 'template', [
-      'template',
-      'model',
-    ]);
-    const modelOptions =
-      writer === 'model' ? modelEndpointOptions(options) : undefined;
-    const supportModelOptions = options.support
-      ? modelEndpointOptions({
-          model: options.supportModel ?? options.model,
-          baseUrl: options.baseUrl,
-          allowRemoteModel: options.allowRemoteModel,
-        })
-      : undefined;
-    const { style, xml: styleXml } = await resolveCitationStyle(options);
-    const fields = parseFields(options.fields);
-    const root = await requireProjectRoot(projectArg);
-    const project = await openProject(root);
-
-    try {
-      let brief;
-      if (options.brief) {
-        try {
-          const parsed = await readBrief(options.brief);
-          brief = parsed.brief;
-          for (const warning of parsed.warnings) {
-            process.stderr.write(
-              `winnow: ${warning.field}: ${warning.message}\n`,
-            );
-          }
-          saveBrief(project.db, brief);
-        } catch (error) {
-          if (error instanceof BriefError) throw new UsageError(error.message);
-          throw error;
-        }
-      }
-
-      const thesis = (options.thesis ?? brief?.thesis ?? '').trim();
-      if (!thesis) {
-        throw new UsageError(
-          'Argue needs a thesis. Pass --thesis or use a brief with a thesis.',
-        );
-      }
-
-      let runId = options.run;
-      if (!runId) {
-        const latest = getLatestRun(project.db);
-        if (!latest) {
-          throw new UsageError(
-            'No completed run found. Run `winnow search` first.',
-          );
-        }
-        runId = latest.id;
-      }
-
-      const bundle = buildArgumentBundle(project.db, runId, thesis, fields, {
-        allowSuggested: options.allowSuggested === true,
-      });
-      if (!bundle.sources.some((source) => source.stance)) {
-        throw new UsageError(
-          'No stance labels for this thesis. Run `winnow stance --thesis "..." --suggest` first.',
-        );
-      }
-
-      const remoteModel =
-        modelOptions && !isLocalBaseUrl(modelOptions.baseUrl)
-          ? modelOptions
-          : supportModelOptions &&
-              !isLocalBaseUrl(supportModelOptions.baseUrl)
-            ? supportModelOptions
-            : null;
-      if (remoteModel) {
-        process.stderr.write(
-          `winnow: sending ${bundle.claims.length} claims from ` +
-            `${bundle.sources.length} sources to ${hostOf(remoteModel.baseUrl)}\n`,
-        );
-      }
-
-      if (modelOptions) {
-        await recordModelArtifactFor(project.db, runId, modelOptions);
-      }
-      if (
-        supportModelOptions &&
-        supportModelOptions.model !== modelOptions?.model
-      ) {
-        await recordModelArtifactFor(project.db, runId, supportModelOptions);
-      }
-
-      const map = buildArgumentMap(bundle, thesis);
-      const raw = modelOptions
-        ? await generateModelDraft(bundle, {
-            ...modelOptions,
-            mode: 'argue',
-            thesis,
-          })
-        : generateArgumentDraft(bundle, thesis, map);
-      if (modelOptions) raw.argumentMap = map;
-      let checked = checkDraft(bundle, raw);
-      if (supportModelOptions) {
-        const outcome = await applySupportCheck(
-          checked,
-          bundle,
-          supportModelOptions,
-        );
-        checked = outcome.draft;
-        if (outcome.failed) {
-          process.stderr.write(
-            `winnow: support check failed for ${outcome.failed} sentence(s)\n`,
-          );
-        }
-      }
-      checked.fields = fields;
-      checked.citationStyle = style;
-      checked.citationStyleXml = styleXml;
-      const markdown = renderDraftMarkdown(bundle, checked, style);
-
-      let draftId: string | null = null;
-      if (options.save) {
-        const row = saveDraft(project.db, {
-          runId,
-          mode: checked.mode,
-          writer: checked.writer,
-          model: modelOptions?.model,
-          markdown,
-          structured: checked,
-          bundle,
-          basis: checked.basis,
-        });
-        draftId = row.id;
-      }
-
-      if (remoteModel) {
-        recordAuditEvent(project.db, {
-          runId,
-          actor: 'user',
-          action: 'remote_model_consent',
-          payload: {
-            draftId,
-            host: hostOf(remoteModel.baseUrl),
-            claims: bundle.claims.length,
-            sources: bundle.sources.length,
-            writer,
-            support: Boolean(options.support),
-          },
-        });
-      }
-
-      const output = format === 'json' ? formatDraftJson(checked) : markdown;
-      await emit(output, options.out);
-      process.stderr.write(reviewSummary(checked, draftId));
-      process.exitCode = 0;
-    } catch (error) {
-      if (error instanceof StanceError) throw new UsageError(error.message);
-      if (error instanceof DraftError) throw new UsageError(error.message);
-      if (error instanceof ExtractionError) throw new UsageError(error.message);
-      if (error instanceof ModelError) throw new UsageError(error.message);
-      if (error instanceof CitationError) throw new UsageError(error.message);
-      throw error;
-    } finally {
-      project.db.close();
-    }
-  });
+  .action(runArgue);
 
 program
   .command('counter [project]')
@@ -1992,6 +1855,7 @@ cacheCommand
   });
 
 program.parseAsync(process.argv).catch((error: unknown) => {
+  clearModelProgress();
   if (error instanceof UsageError) {
     process.stderr.write(`winnow: ${error.message}\n`);
     process.exitCode = 2;
@@ -2002,6 +1866,186 @@ program.parseAsync(process.argv).catch((error: unknown) => {
   );
   process.exitCode = 1;
 });
+
+async function briefMode(file: string): Promise<string | undefined> {
+  try {
+    return (await readBrief(file)).brief.mode;
+  } catch (error) {
+    if (error instanceof BriefError) throw new UsageError(error.message);
+    throw error;
+  }
+}
+
+async function runArgue(
+  projectArg: string | undefined,
+  options: ArgueCliOptions,
+): Promise<void> {
+  const format = parseFormat(options.format, ['markdown', 'json']);
+  const writer = parseFormat(options.writer ?? 'template', [
+    'template',
+    'model',
+  ]);
+  const modelOptions =
+    writer === 'model' ? modelEndpointOptions(options) : undefined;
+  const supportModelOptions = options.support
+    ? modelEndpointOptions({
+        model: options.supportModel ?? options.model,
+        baseUrl: options.baseUrl,
+        allowRemoteModel: options.allowRemoteModel,
+        modelTimeout: options.modelTimeout,
+        think: options.think,
+      })
+    : undefined;
+  const { style, xml: styleXml } = await resolveCitationStyle(options);
+  const fields = parseFields(options.fields);
+  const root = await requireProjectRoot(projectArg);
+  const project = await openProject(root);
+
+  try {
+    let brief;
+    if (options.brief) {
+      try {
+        const parsed = await readBrief(options.brief);
+        brief = parsed.brief;
+        for (const warning of parsed.warnings) {
+          process.stderr.write(
+            `winnow: ${warning.field}: ${warning.message}\n`,
+          );
+        }
+        saveBrief(project.db, brief);
+      } catch (error) {
+        if (error instanceof BriefError) throw new UsageError(error.message);
+        throw error;
+      }
+    }
+
+    const thesis = (options.thesis ?? brief?.thesis ?? '').trim();
+    if (!thesis) {
+      throw new UsageError(
+        'Argue needs a thesis. Pass --thesis or use a brief with a thesis.',
+      );
+    }
+
+    let runId = options.run;
+    if (!runId) {
+      const latest = getLatestRun(project.db);
+      if (!latest) {
+        throw new UsageError(
+          'No completed run found. Run `winnow search` first.',
+        );
+      }
+      runId = latest.id;
+    }
+
+    const bundle = buildArgumentBundle(project.db, runId, thesis, fields, {
+      allowSuggested: options.allowSuggested === true,
+    });
+    if (!bundle.sources.some((source) => source.stance)) {
+      throw new UsageError(
+        'No stance labels for this thesis. Run `winnow stance --thesis "..." --suggest` first.',
+      );
+    }
+
+    const remoteModel =
+      modelOptions && !isLocalBaseUrl(modelOptions.baseUrl)
+        ? modelOptions
+        : supportModelOptions &&
+            !isLocalBaseUrl(supportModelOptions.baseUrl)
+          ? supportModelOptions
+          : null;
+    if (remoteModel) {
+      process.stderr.write(
+        `winnow: sending ${bundle.claims.length} claims from ` +
+          `${bundle.sources.length} sources to ${hostOf(remoteModel.baseUrl)}\n`,
+      );
+    }
+
+    if (modelOptions) {
+      await recordModelArtifactFor(project.db, runId, modelOptions);
+    }
+    if (
+      supportModelOptions &&
+      supportModelOptions.model !== modelOptions?.model
+    ) {
+      await recordModelArtifactFor(project.db, runId, supportModelOptions);
+    }
+
+    const map = buildArgumentMap(bundle, thesis);
+    const raw = modelOptions
+      ? await generateModelDraft(bundle, {
+          ...modelOptions,
+          mode: 'argue',
+          thesis,
+        })
+      : generateArgumentDraft(bundle, thesis, map);
+    if (modelOptions) raw.argumentMap = map;
+    clearModelProgress();
+    let checked = checkDraft(bundle, raw);
+    if (supportModelOptions) {
+      const outcome = await applySupportCheck(
+        checked,
+        bundle,
+        supportModelOptions,
+      );
+      clearModelProgress();
+      checked = outcome.draft;
+      if (outcome.failed) {
+        process.stderr.write(
+          `winnow: support check failed for ${outcome.failed} sentence(s)\n`,
+        );
+      }
+    }
+    checked.fields = fields;
+    checked.citationStyle = style;
+    checked.citationStyleXml = styleXml;
+    const markdown = renderDraftMarkdown(bundle, checked, style);
+
+    let draftId: string | null = null;
+    if (options.save) {
+      const row = saveDraft(project.db, {
+        runId,
+        mode: checked.mode,
+        writer: checked.writer,
+        model: modelOptions?.model,
+        markdown,
+        structured: checked,
+        bundle,
+        basis: checked.basis,
+      });
+      draftId = row.id;
+    }
+
+    if (remoteModel) {
+      recordAuditEvent(project.db, {
+        runId,
+        actor: 'user',
+        action: 'remote_model_consent',
+        payload: {
+          draftId,
+          host: hostOf(remoteModel.baseUrl),
+          claims: bundle.claims.length,
+          sources: bundle.sources.length,
+          writer,
+          support: Boolean(options.support),
+        },
+      });
+    }
+
+    const output = format === 'json' ? formatDraftJson(checked) : markdown;
+    await emit(output, options.out);
+    process.stderr.write(reviewSummary(checked, draftId));
+    process.exitCode = 0;
+  } catch (error) {
+    if (error instanceof StanceError) throw new UsageError(error.message);
+    if (error instanceof DraftError) throw new UsageError(error.message);
+    if (error instanceof ExtractionError) throw new UsageError(error.message);
+    if (error instanceof ModelError) throw new UsageError(error.message);
+    if (error instanceof CitationError) throw new UsageError(error.message);
+    throw error;
+  } finally {
+    project.db.close();
+  }
+}
 
 async function resolveProjectRoot(explicit?: string): Promise<string | null> {
   if (explicit) {
@@ -2749,7 +2793,16 @@ function modelEndpointOptions(options: {
   model?: string;
   baseUrl?: string;
   allowRemoteModel?: boolean;
-}): { baseUrl: string; model: string; apiKey?: string } {
+  modelTimeout?: string;
+  think?: boolean;
+}): {
+  baseUrl: string;
+  model: string;
+  apiKey?: string;
+  idleTimeoutMs?: number;
+  think: boolean;
+  onProgress?: (progress: ModelProgress) => void;
+} {
   if (!options.model?.trim()) {
     throw new UsageError(
       '--writer model requires --model, e.g. --model qwen3:8b',
@@ -2765,10 +2818,44 @@ function modelEndpointOptions(options: {
   }
   const apiKey =
     process.env.WINNOW_MODEL_API_KEY ?? process.env.OPENAI_API_KEY;
+  const idleTimeoutMs = parseModelTimeout(
+    options.modelTimeout ?? process.env.WINNOW_MODEL_TIMEOUT,
+  );
   return {
     baseUrl,
     model: options.model.trim(),
     ...(apiKey ? { apiKey } : {}),
+    ...(idleTimeoutMs ? { idleTimeoutMs } : {}),
+    think: options.think === true,
+    ...(process.stderr.isTTY ? { onProgress: modelProgressReporter() } : {}),
+  };
+}
+
+function parseModelTimeout(value: string | undefined): number | undefined {
+  if (value === undefined || !value.trim()) return undefined;
+  const seconds = Number(value);
+  if (!Number.isFinite(seconds) || seconds <= 0) {
+    throw new UsageError(
+      `Model timeout must be a positive number of seconds, got ${JSON.stringify(value)}`,
+    );
+  }
+  return Math.round(seconds * 1000);
+}
+
+function clearModelProgress(): void {
+  if (process.stderr.isTTY) process.stderr.write('\r\x1b[K');
+}
+
+function modelProgressReporter(): (progress: ModelProgress) => void {
+  let last = 0;
+  return (progress) => {
+    const now = Date.now();
+    if (now - last < 250) return;
+    last = now;
+    const seconds = Math.round(progress.elapsedMs / 1000);
+    process.stderr.write(
+      `\rwinnow: model ${progress.phase}… ${progress.chunks} tokens, ${seconds}s\x1b[K`,
+    );
   };
 }
 

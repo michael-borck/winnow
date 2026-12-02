@@ -61,6 +61,11 @@ async function mockModel(content: unknown): Promise<{
 }> {
   let lastRequest: unknown;
   const server = createServer((request, response) => {
+    if (request.method === 'GET') {
+      response.statusCode = 404;
+      response.end();
+      return;
+    }
     let body = '';
     request.on('data', (chunk) => {
       body += chunk;
@@ -193,13 +198,16 @@ describe('model writer', () => {
         },
       ],
     });
-    await expect(
-      generateModelDraft(bundle(), {
-        baseUrl: badType.baseUrl,
-        model: 'mock',
-        mode: 'review',
-      }),
-    ).rejects.toThrow('invalid type');
+    const evidence = bundle();
+    const badTypeDraft = await generateModelDraft(evidence, {
+      baseUrl: badType.baseUrl,
+      model: 'mock',
+      mode: 'review',
+    });
+    expect(badTypeDraft.sentences[0]?.type).toBe('evidence');
+    expect(checkDraft(evidence, badTypeDraft).sentences[0]?.status).toBe(
+      'dropped',
+    );
   });
 
   it('drops a model sentence whose quote is not in the source text', () => {
@@ -242,8 +250,11 @@ describe('model writer', () => {
       mode: 'argue',
       thesis: 'Retrieval improves accuracy.',
     });
-    expect(messages[1]?.content).toContain('"opposes": 1');
-    expect(messages[1]?.content).toContain('Counter-evidence');
+    expect(messages[1]?.content).toContain('"opposes":1');
+    expect(messages[1]?.content).toContain('Thesis: Retrieval improves accuracy.');
+    expect(messages[1]?.content).toContain('"label":"Lovelace, 2024"');
+    expect(messages[0]?.content).toContain('Counter-evidence');
+    expect(messages[0]?.content).toContain('Do not repeat the evidence back.');
   });
 
   it('rejects a model response larger than the cap', async () => {
@@ -259,5 +270,117 @@ describe('model writer', () => {
         [],
       ),
     ).rejects.toThrow('too large');
+  });
+});
+
+describe('claim id citations', () => {
+  it('maps a cited claim id to its source', () => {
+    const evidence = bundle();
+    const draft = parseModelDraft(
+      {
+        sentences: [
+          {
+            text: 'Retrieval improves accuracy. {{cite:claim-1}}',
+            type: 'evidence',
+            section: 'Evidence',
+            citations: ['claim-1'],
+            quotes: [
+              {
+                sourceId: 'claim-1',
+                quote: 'The results show that retrieval improves accuracy.',
+              },
+            ],
+          },
+        ],
+      },
+      evidence,
+      { baseUrl: 'http://localhost:1', model: 'mock', mode: 'review' },
+    );
+
+    const sentence = draft.sentences[0]!;
+    expect(sentence.text).toContain('{{cite:doi:10.1/a}}');
+    expect(sentence.citations).toEqual(['doi:10.1/a']);
+    expect(sentence.quotes[0]?.sourceId).toBe('doi:10.1/a');
+    expect(checkDraft(evidence, draft).sentences[0]?.status).toBe('kept');
+  });
+});
+
+describe('citation tokens', () => {
+  it('adds a missing token to a cited evidence sentence', () => {
+    const evidence = bundle();
+    const draft = parseModelDraft(
+      {
+        sentences: [
+          {
+            text: 'Retrieval improves accuracy.',
+            type: 'evidence',
+            section: 'Evidence',
+            citations: ['doi:10.1/a'],
+            quotes: [
+              {
+                sourceId: 'doi:10.1/a',
+                quote: 'The results show that retrieval improves accuracy.',
+              },
+            ],
+          },
+        ],
+      },
+      evidence,
+      { baseUrl: 'http://localhost:1', model: 'mock', mode: 'review' },
+    );
+
+    expect(draft.sentences[0]?.text).toBe(
+      'Retrieval improves accuracy {{cite:doi:10.1/a}}.',
+    );
+    expect(checkDraft(evidence, draft).sentences[0]?.status).toBe('kept');
+  });
+});
+
+describe('plain-string quotes', () => {
+  it('attributes a quote given as a string to the claim it copies', () => {
+    const evidence = bundle();
+    const draft = parseModelDraft(
+      {
+        sentences: [
+          {
+            text: 'Retrieval improves accuracy {{cite:doi:10.1/a}}.',
+            type: 'evidence',
+            section: 'Evidence',
+            citations: ['doi:10.1/a'],
+            quotes: ['The results show that retrieval improves accuracy.'],
+          },
+        ],
+      },
+      evidence,
+      { baseUrl: 'http://localhost:1', model: 'mock', mode: 'review' },
+    );
+
+    expect(draft.sentences[0]?.quotes).toEqual([
+      {
+        sourceId: 'doi:10.1/a',
+        quote: 'The results show that retrieval improves accuracy.',
+      },
+    ]);
+    expect(checkDraft(evidence, draft).sentences[0]?.status).toBe('kept');
+  });
+
+  it('rejects a string quote it cannot attribute', () => {
+    expect(() =>
+      parseModelDraft(
+        {
+          sentences: [
+            {
+              text: 'A claim.',
+              type: 'evidence',
+              section: 'Evidence',
+              citations: [],
+              quotes: ['Something nobody said.'],
+            },
+          ],
+        },
+        bundle(),
+        { baseUrl: 'http://localhost:1', model: 'mock', mode: 'review' },
+      ),
+    ).toThrow('has no source');
   });
 });
