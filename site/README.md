@@ -1,6 +1,6 @@
 # Landing page
 
-A single self-contained HTML file. No build step, no CDN, no analytics.
+A single HTML file with screenshots in `assets/`. No build step, no CDN, no analytics.
 
 Deployed by `.github/workflows/pages.yml` to GitHub Pages.
 
