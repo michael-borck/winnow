@@ -1,6 +1,6 @@
 {
   "name": "@michaelborck/winnow-core",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Verification, retrieval, ranking and evidence primitives for Winnow",
   "type": "module",
   "license": "MIT",

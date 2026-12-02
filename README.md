@@ -11,7 +11,7 @@ into a grounded review draft with a citation on every claim.
 
 The name is the job: separate the grain from the chaff, and show your working.
 
-**Status:** v1.3.0. The CLI implements `init`, `brief`, `search`, `screen`,
+**Status:** v1.4.0. The CLI implements `init`, `brief`, `search`, `screen`,
 `extract`, `export`, `stance`, `review`, `argue`, `counter`, `chase`, `attest`, `queue`, `verify`,
 `replay`, `rerun` and `doctor`; template or local-model writers, support triage,
 citeproc styles, citation chasing, custom CSL files, full payload replay, a

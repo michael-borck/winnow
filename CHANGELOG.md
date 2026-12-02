@@ -3,6 +3,25 @@
 All notable changes to Winnow are documented here. The format follows Keep a
 Changelog, and the project uses semantic versioning.
 
+## [1.4.0] - 2026-12-03
+
+### Added
+
+- Export from the desktop and web UI. The Sources tab has BibTeX, CSL-JSON and
+  CSV buttons, the Evidence tab exports CSV, and Drafts download as Markdown or
+  a Word (`.docx`) file. `GET /api/export` serves the same files with the
+  formatters behind `winnow export`; bibliographies keep only sources that
+  pass the citability rule.
+- Word export for drafts: `winnow export --kind draft --format docx --out
+  drafts/review.docx`. Winnow writes the document itself, with headings, bullet
+  and numbered lists, blockquotes and inline bold, italic and code, so no
+  converter has to be installed.
+- The desktop and web Search settings take an OpenAlex API key, a Semantic
+  Scholar API key and a polite-pool email, beside the Brave, Serper and SearXNG
+  settings. They are sent with each search or citation search and override the
+  environment for that request. Keys stay in the tab's session storage and are
+  never written to the database, logs or exports.
+
 ## [1.3.0] - 2026-12-02
 
 ### Added
