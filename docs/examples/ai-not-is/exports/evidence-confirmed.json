@@ -1,0 +1,268 @@
+[
+ {
+  "source_id": "doi:10.17705/1cais.05017",
+  "field": "population",
+  "value": "The IS research community",
+  "quote": "We also identify direct actions that the IS research community can undertake to address these issues.",
+  "location": "abstract"
+ },
+ {
+  "source_id": "doi:10.17705/1cais.05017",
+  "field": "method",
+  "value": "Synthesis of a 2020 ICIS professional development workshop",
+  "quote": "This paper draws on a professional development workshop that we organized at the 2020 International Conference on Information Systems and the discussions that followed.",
+  "location": "abstract"
+ },
+ {
+  "source_id": "doi:10.17705/1cais.05017",
+  "field": "finding",
+  "value": "The IS discipline can play a pivotal role in AI’s emergence and use, but needs a clear direction on how it contributes",
+  "quote": "While the information systems (IS) discipline can play a pivotal role in AI’s emergence and use, the discipline needs a clear direction that specifies how it can contribute and its key research themes and questions.",
+  "location": "abstract"
+ },
+ {
+  "source_id": "doi:10.17705/1cais.05017",
+  "field": "limitation",
+  "value": "AI research remains fragmented and often lacks clarity",
+  "quote": "However, AI research remains fragmented and often lacks clarity.",
+  "location": "abstract"
+ },
+ {
+  "source_id": "doi:10.17705/1cais.05017",
+  "field": "quote",
+  "value": "IS can play a pivotal role in AI’s emergence and use",
+  "quote": "While the information systems (IS) discipline can play a pivotal role in AI’s emergence and use, the discipline needs a clear direction that specifies how it can contribute and its key research themes and questions.",
+  "location": "abstract"
+ },
+ {
+  "source_id": "doi:10.1016/j.ijinfomgt.2021.102383",
+  "field": "population",
+  "value": "AI research published in IS, 2005-2020",
+  "quote": "This study addresses this concern, by conducting a systematic literature review of AI research in IS between 2005 and 2020.",
+  "location": "abstract"
+ },
+ {
+  "source_id": "doi:10.1016/j.ijinfomgt.2021.102383",
+  "field": "method",
+  "value": "Systematic literature review",
+  "quote": "This study addresses this concern, by conducting a systematic literature review of AI research in IS between 2005 and 2020.",
+  "location": "abstract"
+ },
+ {
+  "source_id": "doi:10.1016/j.ijinfomgt.2021.102383",
+  "field": "sample",
+  "value": "98 primary studies from 1877 screened",
+  "quote": "The search strategy resulted in 1877 studies, of which 98 were identified as primary studies and a synthesise of key themes that are pertinent to this study is presented.",
+  "location": "abstract"
+ },
+ {
+  "source_id": "doi:10.1016/j.ijinfomgt.2021.102383",
+  "field": "finding",
+  "value": "IS contributions on AI centre on business value and the use of AI",
+  "quote": "In doing so, this study makes important contributions, namely (i) an identification of the current reported business value and contributions of AI, (ii) research and practical implications on the use of AI and (iii) opportunities for future AI research in the form of a research agenda.",
+  "location": "abstract"
+ },
+ {
+  "source_id": "doi:10.1016/j.ijinfomgt.2021.102383",
+  "field": "limitation",
+  "value": "Concern that IS research on AI lacks cumulative knowledge building",
+  "quote": "There is, however, a growing concern that research on AI could experience a lack of cumulative building of knowledge, which has overshadowed IS research previously.",
+  "location": "abstract"
+ },
+ {
+  "source_id": "doi:10.1016/j.ijinfomgt.2021.102383",
+  "field": "quote",
+  "value": "IS contributions concern business value and use of AI",
+  "quote": "In doing so, this study makes important contributions, namely (i) an identification of the current reported business value and contributions of AI, (ii) research and practical implications on the use of AI and (iii) opportunities for future AI research in the form of a research agenda.",
+  "location": "abstract"
+ },
+ {
+  "source_id": "doi:10.17705/1cais.05209",
+  "field": "population",
+  "value": "IS research applying AI to sustainability",
+  "quote": "To bridge this gap, we disclose how IS research currently makes use of AI to boost sustainable development.",
+  "location": "abstract"
+ },
+ {
+  "source_id": "doi:10.17705/1cais.05209",
+  "field": "method",
+  "value": "Systematic literature review",
+  "quote": "Based on a systematically collected corpus of 95 articles, we examine sustainability goals, data inputs, technologies and algorithms, and evaluation approaches that define the current state of the art within the IS discipline.",
+  "location": "abstract"
+ },
+ {
+  "source_id": "doi:10.17705/1cais.05209",
+  "field": "sample",
+  "value": "95 articles",
+  "quote": "Based on a systematically collected corpus of 95 articles, we examine sustainability goals, data inputs, technologies and algorithms, and evaluation approaches that define the current state of the art within the IS discipline.",
+  "location": "abstract"
+ },
+ {
+  "source_id": "doi:10.17705/1cais.05209",
+  "field": "finding",
+  "value": "IS is socio-technical and can integrate perspectives beyond the dominant technological view of AI",
+  "quote": "This is problematic because the IS discipline, with its socio-technical nature, has the ability to integrate perspectives beyond the currently dominant technological one as well as can advance both theory and the development of purposeful artifacts.",
+  "location": "abstract"
+ },
+ {
+  "source_id": "doi:10.17705/1cais.05209",
+  "field": "limitation",
+  "value": "Little holistic knowledge at the intersection of IS, AI and sustainability",
+  "quote": "Nonetheless, there is still little holistic knowledge at the intersection of IS, AI, and sustainability.",
+  "location": "abstract"
+ },
+ {
+  "source_id": "doi:10.17705/1cais.05209",
+  "field": "quote",
+  "value": "IS has a socio-technical nature beyond the technological view",
+  "quote": "This is problematic because the IS discipline, with its socio-technical nature, has the ability to integrate perspectives beyond the currently dominant technological one as well as can advance both theory and the development of purposeful artifacts.",
+  "location": "abstract"
+ },
+ {
+  "source_id": "doi:10.1287/isre.2024.0970",
+  "field": "population",
+  "value": "U.S. public firms",
+  "quote": "Using data on patents, job postings, and CEO turnover across U.S. public firms, we find that organizations with stronger AI investment are more successful in pursuing explorative innovation after CEO turnover.",
+  "location": "abstract"
+ },
+ {
+  "source_id": "doi:10.1287/isre.2024.0970",
+  "field": "method",
+  "value": "Archival analysis of patents, job postings and CEO turnover",
+  "quote": "Using data on patents, job postings, and CEO turnover across U.S. public firms, we find that organizations with stronger AI investment are more successful in pursuing explorative innovation after CEO turnover.",
+  "location": "abstract"
+ },
+ {
+  "source_id": "doi:10.1287/isre.2024.0970",
+  "field": "finding",
+  "value": "Firms with stronger AI investment pursue more explorative innovation after CEO turnover",
+  "quote": "Using data on patents, job postings, and CEO turnover across U.S. public firms, we find that organizations with stronger AI investment are more successful in pursuing explorative innovation after CEO turnover.",
+  "location": "abstract"
+ },
+ {
+  "source_id": "doi:10.1287/isre.2024.0970",
+  "field": "limitation",
+  "value": "Effects are strongest in manufacturing and with STEM-background CEOs",
+  "quote": "These effects are especially pronounced in manufacturing industries and when CEOs have science, technology, engineering, and mathematics backgrounds.",
+  "location": "abstract"
+ },
+ {
+  "source_id": "doi:10.1287/isre.2024.0970",
+  "field": "quote",
+  "value": "AI as a strategic capability",
+  "quote": "For practice, our findings highlight AI as a strategic capability that helps firms sustain organizational creativity during leadership change.",
+  "location": "abstract"
+ },
+ {
+  "source_id": "doi:10.1007/s12525-022-00598-0",
+  "field": "population",
+  "value": "AI and ML literature across disciplines, especially IS",
+  "quote": "Within the last decade, the application of “artificial intelligence” and “machine learning” has become popular across multiple disciplines, especially in information systems.",
+  "location": "abstract"
+ },
+ {
+  "source_id": "doi:10.1007/s12525-022-00598-0",
+  "field": "method",
+  "value": "Conceptual literature review and framework",
+  "quote": "We review the relevant literature and develop a conceptual framework to specify the role of machine learning in building (artificial) intelligent agents.",
+  "location": "abstract"
+ },
+ {
+  "source_id": "doi:10.1007/s12525-022-00598-0",
+  "field": "finding",
+  "value": "Proposes a typology for AI-based information systems, treating AI as a component of IS",
+  "quote": "Additionally, we propose a consistent typology for AI-based information systems.",
+  "location": "abstract"
+ },
+ {
+  "source_id": "doi:10.1007/s12525-022-00598-0",
+  "field": "limitation",
+  "value": "AI and ML terms are used inconsistently in academia and industry",
+  "quote": "The two terms are still used inconsistently in academia and industry—sometimes as synonyms, sometimes with different meanings.",
+  "location": "abstract"
+ },
+ {
+  "source_id": "doi:10.1007/s12525-022-00598-0",
+  "field": "quote",
+  "value": "A typology for AI-based information systems",
+  "quote": "Additionally, we propose a consistent typology for AI-based information systems.",
+  "location": "abstract"
+ },
+ {
+  "source_id": "doi:10.1177/02683962211048201",
+  "field": "population",
+  "value": "IS and social science researchers conducting literature reviews",
+  "quote": "To familiarize researchers with some of the recent trends in this area, we outline how AI can expedite individual steps of the literature review process.",
+  "location": "abstract"
+ },
+ {
+  "source_id": "doi:10.1177/02683962211048201",
+  "field": "method",
+  "value": "Research agenda and conceptual overview",
+  "quote": "Considering that the use of AI in this context is in an early stage of development, we propose a comprehensive research agenda for AI-based literature reviews (AILRs) in our field.",
+  "location": "abstract"
+ },
+ {
+  "source_id": "doi:10.1177/02683962211048201",
+  "field": "finding",
+  "value": "AI can expedite individual steps of the literature review process",
+  "quote": "To familiarize researchers with some of the recent trends in this area, we outline how AI can expedite individual steps of the literature review process.",
+  "location": "abstract"
+ },
+ {
+  "source_id": "doi:10.1177/02683962211048201",
+  "field": "limitation",
+  "value": "Use of AI for literature reviews is at an early stage of development",
+  "quote": "Considering that the use of AI in this context is in an early stage of development, we propose a comprehensive research agenda for AI-based literature reviews (AILRs) in our field.",
+  "location": "abstract"
+ },
+ {
+  "source_id": "doi:10.1177/02683962211048201",
+  "field": "quote",
+  "value": "Encouraging design science research on AI-based reviews",
+  "quote": "With this agenda, we would like to encourage design science research and a broader constructive discourse on shaping the future of AILRs in research.",
+  "location": "abstract"
+ },
+ {
+  "source_id": "doi:10.1287/isre.2019.0493",
+  "field": "population",
+  "value": "Human labelers and three commercial emotion AI systems",
+  "quote": "In this paper, we conduct an experiment involving three commercially available emotion AI systems and a group of human labelers tasked with identifying emotions from two image data sets.",
+  "location": "abstract"
+ },
+ {
+  "source_id": "doi:10.1287/isre.2019.0493",
+  "field": "method",
+  "value": "Experiment",
+  "quote": "In this paper, we conduct an experiment involving three commercially available emotion AI systems and a group of human labelers tasked with identifying emotions from two image data sets.",
+  "location": "abstract"
+ },
+ {
+  "source_id": "doi:10.1287/isre.2019.0493",
+  "field": "sample",
+  "value": "Three emotion AI systems and two image data sets",
+  "quote": "In this paper, we conduct an experiment involving three commercially available emotion AI systems and a group of human labelers tasked with identifying emotions from two image data sets.",
+  "location": "abstract"
+ },
+ {
+  "source_id": "doi:10.1287/isre.2019.0493",
+  "field": "finding",
+  "value": "Human labelers anchor on emotion AI scores; fairness transparency does not uniformly help",
+  "quote": "First, the labelers' scores are affected by the emotion AI scores, consistent with the anchoring effect.",
+  "location": "abstract"
+ },
+ {
+  "source_id": "doi:10.1287/isre.2019.0493",
+  "field": "limitation",
+  "value": "Information transparency can increase human inconsistencies",
+  "quote": "Moreover, information transparency can even increase human inconsistencies.",
+  "location": "abstract"
+ },
+ {
+  "source_id": "doi:10.1287/isre.2019.0493",
+  "field": "quote",
+  "value": "Complexity of integrating emotion AI into practice",
+  "quote": "These findings underscore the complexity of integrating emotion AI into practice and emphasize the need for careful policies on emotion AI.",
+  "location": "abstract"
+ }
+]
