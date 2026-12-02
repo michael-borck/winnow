@@ -108,7 +108,8 @@
   .card h3 { font-size: 1.06rem; margin-bottom: 8px; }
   .card p { color: var(--muted); font-size: .95rem; }
 
-  .split { display: grid; grid-template-columns: 1.05fr .95fr; gap: 36px; align-items: start; margin-top: 34px; }
+  .works-code { margin-top: 30px; }
+  .stages { margin-top: 26px; }
   pre {
     background: #080c0a; border: 1px solid var(--line); border-radius: 12px;
     padding: 20px 22px; overflow-x: auto; font-size: .9rem; line-height: 1.8;
@@ -180,7 +181,6 @@
 
   @media (max-width: 780px) {
     nav .links { display: none; }
-    .split { grid-template-columns: 1fr; gap: 24px; }
     .hero { padding: 76px 0 60px; }
     section { padding: 58px 0; }
     .recommended { align-items: flex-start; }
@@ -224,7 +224,7 @@
         <a class="btn btn-ghost" href="#cli">Install the CLI</a>
         <a class="btn btn-ghost" href="https://github.com/michael-borck/winnow">View on GitHub</a>
       </div>
-      <p class="cta-note">v1.1.0 · desktop app for macOS, Windows and Linux · MIT licensed · no accounts, no telemetry</p>
+      <p class="cta-note">v1.2.0 · desktop app for macOS, Windows and Linux · MIT licensed · no accounts, no telemetry</p>
     </div>
   </div>
 
@@ -244,6 +244,7 @@
       <span>Custom CSL</span>
       <span>Review queue</span>
       <span>Local web UI</span>
+      <span>Grey-literature web search</span>
       <span>Full payload replay</span>
       <span>Evidence editing</span>
       <span>Desktop installers</span>
@@ -277,33 +278,33 @@
           <h3>macOS — Apple silicon</h3>
           <p>For M1, M2, M3 and newer Macs.</p>
           <span class="meta">DMG · signed and notarized</span>
-          <a class="dl" href="https://github.com/michael-borck/winnow/releases/download/v1.1.0/Winnow-1.1.0-arm64.dmg" download>Download arm64 DMG</a>
-          <a class="alt" href="https://github.com/michael-borck/winnow/releases/download/v1.1.0/Winnow-1.1.0-arm64-mac.zip" download>or ZIP</a>
+          <a class="dl" href="https://github.com/michael-borck/winnow/releases/download/v1.2.0/Winnow-1.2.0-arm64.dmg" download>Download arm64 DMG</a>
+          <a class="alt" href="https://github.com/michael-borck/winnow/releases/download/v1.2.0/Winnow-1.2.0-arm64-mac.zip" download>or ZIP</a>
         </div>
         <div class="download-card">
           <h3>macOS — Intel</h3>
           <p>For Intel-based Macs.</p>
           <span class="meta">DMG · signed and notarized</span>
-          <a class="dl" href="https://github.com/michael-borck/winnow/releases/download/v1.1.0/Winnow-1.1.0.dmg" download>Download Intel DMG</a>
-          <a class="alt" href="https://github.com/michael-borck/winnow/releases/download/v1.1.0/Winnow-1.1.0-mac.zip" download>or ZIP</a>
+          <a class="dl" href="https://github.com/michael-borck/winnow/releases/download/v1.2.0/Winnow-1.2.0.dmg" download>Download Intel DMG</a>
+          <a class="alt" href="https://github.com/michael-borck/winnow/releases/download/v1.2.0/Winnow-1.2.0-mac.zip" download>or ZIP</a>
         </div>
         <div class="download-card">
           <h3>Windows — 64-bit</h3>
           <p>Windows 10 and 11.</p>
           <span class="meta">NSIS installer · unsigned</span>
-          <a class="dl" href="https://github.com/michael-borck/winnow/releases/download/v1.1.0/Winnow-Setup-1.1.0.exe" download>Download installer</a>
+          <a class="dl" href="https://github.com/michael-borck/winnow/releases/download/v1.2.0/Winnow-Setup-1.2.0.exe" download>Download installer</a>
         </div>
         <div class="download-card">
           <h3>Linux — AppImage</h3>
           <p>Portable build for most x86_64 distributions.</p>
           <span class="meta">AppImage · no install step</span>
-          <a class="dl" href="https://github.com/michael-borck/winnow/releases/download/v1.1.0/Winnow-1.1.0-x86_64.AppImage" download>Download AppImage</a>
+          <a class="dl" href="https://github.com/michael-borck/winnow/releases/download/v1.2.0/Winnow-1.2.0-x86_64.AppImage" download>Download AppImage</a>
         </div>
         <div class="download-card">
           <h3>Linux — Debian/Ubuntu</h3>
           <p>For Debian-based x86_64 distributions.</p>
           <span class="meta">.deb package</span>
-          <a class="dl" href="https://github.com/michael-borck/winnow/releases/download/v1.1.0/Winnow-1.1.0-amd64.deb" download>Download .deb</a>
+          <a class="dl" href="https://github.com/michael-borck/winnow/releases/download/v1.2.0/Winnow-1.2.0-amd64.deb" download>Download .deb</a>
         </div>
         <div class="download-card">
           <h3>Command line</h3>
@@ -318,7 +319,7 @@
         <h3>Install the CLI</h3>
         <pre><code>npm install -g @michaelborck/winnow-cli
 winnow --help</code></pre>
-        <p>Version 1.1.0 · <a href="https://github.com/michael-borck/winnow/blob/main/CHANGELOG.md">release notes</a> · MIT licensed</p>
+        <p>Version 1.2.0 · <a href="https://github.com/michael-borck/winnow/blob/main/CHANGELOG.md">release notes</a> · MIT licensed</p>
       </div>
 
       <p class="download-note">
@@ -376,52 +377,20 @@ winnow --help</code></pre>
     <div class="wrap">
       <div class="kicker">What works now</div>
       <h2>A real CLI and desktop app, verified against real indexes.</h2>
-      <div class="split">
-        <div>
-          <p class="sub">
-            The v1.1 build retrieves, deduplicates, verifies and ranks. Briefs
-            add a question, thesis, machine filters and exclusion flags.
-            Screening is a human decision: the tool suggests, stores its
-            suggestion separately, and never overwrites your call. Extraction
-            starts only from human-confirmed includes, with every value tied to
-            a quote. Stance labels are human-confirmed, and the argument map
-            separates supporting, opposing, mixed and unclear evidence. A
-            counter-evidence pass runs separately with critical terms. Drafting
-            keeps only sentences that pass deterministic provenance and number
-            checks; dropped sentences stay visible with their reasons. The
-            writer can be a deterministic template or a local OpenAI-compatible
-            model that sees only the evidence bundle; malformed output is
-            rejected and every sentence still runs through the same checks. A
-            separate support pass can mark partial statements and hold
-            unsupported ones for review. A held-sentence queue restores or
-            accepts each hold as a new draft revision, so the audit trail stays
-            intact. Citations and references render through citeproc in APA,
-            Vancouver or Harvard, or from a custom CSL file. Counter-evidence
-            can come from critical queries or citation chasing through Semantic
-            Scholar. The same data is available in a local web UI with a sidebar
-            workspace, template or model drafting, support triage, named or
-            custom CSL styles, evidence editing, draft copy and download, and a
-            side-by-side draft comparison. The desktop app packages the server
-            and web UI with installers for macOS, Windows and Linux. Every
-            retrieval payload is stored, so replay re-normalises and re-ranks the
-            original provider responses and checks the result hash. Everything
-            lives in one SQLite database, with raw provider payloads kept for
-            replay.
-          </p>
-          <p class="note">
-            Search saves to the nearest project by default. Use
-            <code>--no-save</code> for an ephemeral run, or
-            <code>--format json|csv|bibtex|csl</code> for exports.
-          </p>
-        </div>
-        <div>
-          <pre><code><span class="comment"># install the published CLI (Node 24+)</span>
+      <p class="sub">
+        The v1.2 build retrieves, deduplicates, verifies and ranks, then carries
+        the verified set through screening, extraction and drafting. The same
+        project works from the CLI, the local web UI or the desktop app.
+      </p>
+
+      <pre class="works-code"><code><span class="comment"># install the published CLI (Node 24+)</span>
 npm install -g @michaelborck/winnow-cli
 
 <span class="comment"># create a project and search</span>
 winnow init phd-review
 <span class="prompt">cd</span> phd-review
 winnow search "retrieval augmented generation" --limit 20
+winnow search "retrieval augmented generation" --web   <span class="comment"># add grey literature</span>
 
 <span class="comment"># or use a brief: question, thesis, filters and exclusions</span>
 winnow brief briefs/question.md
@@ -430,37 +399,80 @@ winnow search --brief briefs/question.md --limit 20
 <span class="comment"># screen: tool suggests, human decides</span>
 winnow screen . --suggest
 winnow screen . --interactive
-winnow screen . --format csv --out exports/decisions.csv
 
 <span class="comment"># extract only from human-confirmed includes</span>
 winnow extract . --suggest
 winnow extract . --format csv --out exports/evidence.csv
-
-<span class="comment"># draft from confirmed evidence; checks 1-5 run</span>
-winnow review . --out drafts/review.md
-winnow review . --writer model --model qwen3:8b --out drafts/review.md
-winnow review . --writer model --model qwen3:8b --support --out drafts/review.md
-winnow review . --style vancouver --out drafts/review.md
-winnow review . --csl journal.csl --out drafts/review.md
-winnow counter . --of 10.1038/s41586-020-2649-2 --thesis "Retrieval improves accuracy."
-winnow queue .
-winnow queue . --restore &lt;sentence-id&gt; --rationale "Relevant, but weaker than claimed"
-
-<span class="comment"># check your setup</span>
-winnow doctor
 
 <span class="comment"># stance, argument map, counter-evidence pass</span>
 winnow stance . --thesis "Retrieval improves accuracy." --suggest
 winnow argue . --thesis "Retrieval improves accuracy." --out drafts/argument.md
 winnow counter . --topic "retrieval augmented generation" --thesis "Retrieval improves accuracy."
 
-<span class="comment"># verify one DOI, or every DOI in a file</span>
-winnow verify 10.1038/s41586-020-2649-2
+<span class="comment"># draft from confirmed evidence; checks 1-5 run</span>
+winnow review . --out drafts/review.md
+winnow review . --writer model --model qwen3:8b --support --out drafts/review.md
+winnow review . --style vancouver --out drafts/review.md
+winnow queue .
 
-<span class="comment"># replay a run from its stored payloads</span>
-winnow replay &lt;run-id&gt;</code></pre>
+<span class="comment"># verify a DOI, replay a run, check your setup</span>
+winnow verify 10.1038/s41586-020-2649-2
+winnow replay &lt;run-id&gt;
+winnow doctor</code></pre>
+
+      <div class="grid stages">
+        <div class="card">
+          <div class="mark">SEARCH</div>
+          <h3>Retrieve and verify</h3>
+          <p>OpenAlex and Crossref by default, deduplicated and ranked with
+          reciprocal rank fusion. Every DOI is resolved independently. Optional
+          grey-literature search through Brave, Serper or SearXNG is marked not
+          citable until you attest it.</p>
+        </div>
+        <div class="card">
+          <div class="mark">SCREEN</div>
+          <h3>Human decisions</h3>
+          <p>The tool suggests, stores its suggestion separately, and never
+          overwrites your call. Briefs add a question, thesis, machine filters
+          and exclusion flags.</p>
+        </div>
+        <div class="card">
+          <div class="mark">EXTRACT</div>
+          <h3>Evidence with quotes</h3>
+          <p>Extraction starts only from confirmed includes, and every value is
+          tied to a quote. Stance labels are human-confirmed, and the argument
+          map separates supporting, opposing, mixed and unclear evidence.</p>
+        </div>
+        <div class="card">
+          <div class="mark">DRAFT</div>
+          <h3>Checked sentences</h3>
+          <p>A template or a local model writes from the evidence bundle only.
+          Sentences that fail provenance or number checks are dropped with their
+          reasons, and held sentences wait in a review queue.</p>
+        </div>
+        <div class="card">
+          <div class="mark">CITE</div>
+          <h3>Real citation styles</h3>
+          <p>Citations render through citeproc in APA, Vancouver or Harvard, or
+          from a custom CSL file. Exports cover BibTeX, CSL-JSON, CSV and
+          JSON.</p>
+        </div>
+        <div class="card">
+          <div class="mark">REPLAY</div>
+          <h3>Auditable runs</h3>
+          <p>Raw provider payloads live in one SQLite database. Replay re-ranks
+          the stored responses and checks the hash; rerun compares against
+          today's providers and reports drift.</p>
         </div>
       </div>
+
+      <p class="note">
+        Search saves to the nearest project by default. Use
+        <code>--no-save</code> for an ephemeral run, or
+        <code>--format json|csv|bibtex|csl</code> for exports. The desktop app
+        packages the server and web UI, with a Search tab, evidence editing,
+        draft copy and download, and side-by-side draft comparison.
+      </p>
     </div>
   </section>
 
@@ -510,6 +522,11 @@ winnow replay &lt;run-id&gt;</code></pre>
               <td class="done">Released</td>
             </tr>
             <tr>
+              <td>v1.2</td>
+              <td>Optional grey-literature web search (Brave, Serper, SearXNG); Search tab in the desktop and web UI</td>
+              <td class="done">Released</td>
+            </tr>
+            <tr>
               <td>Next</td>
               <td>Weigh stage: study design and quality flags; broader benchmark coverage</td>
               <td class="next">Planned</td>
@@ -553,7 +570,7 @@ winnow replay &lt;run-id&gt;</code></pre>
 
 <script>
 (() => {
-  const VERSION = '1.1.0';
+  const VERSION = '1.2.0';
   const BASE = 'https://github.com/michael-borck/winnow/releases/download/v' + VERSION + '/';
   const assets = {
     'mac-arm64': {
