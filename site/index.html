@@ -253,7 +253,7 @@
         <a class="btn btn-ghost" href="#cli">Install the CLI</a>
         <a class="btn btn-ghost" href="https://github.com/michael-borck/winnow">View on GitHub</a>
       </div>
-      <p class="cta-note">v1.3.0 · desktop app for macOS, Windows and Linux · MIT licensed · no accounts, no telemetry</p>
+      <p class="cta-note">v1.4.0 · desktop app for macOS, Windows and Linux · MIT licensed · no accounts, no telemetry</p>
       <figure class="hero-shot">
         <img src="assets/winnow-sources.png" width="2000" height="1250" alt="The Winnow app on the worked example: included, excluded and undecided counts, citation searching, and source cards with Include, Maybe and Exclude buttons.">
         <figcaption>The Winnow app on the worked example: verified sources, human screening and citation searching in one window.</figcaption>
@@ -312,33 +312,33 @@
           <h3>macOS — Apple silicon</h3>
           <p>For M1, M2, M3 and newer Macs.</p>
           <span class="meta">DMG · signed and notarized</span>
-          <a class="dl" href="https://github.com/michael-borck/winnow/releases/download/v1.3.0/Winnow-1.3.0-arm64.dmg" download>Download arm64 DMG</a>
-          <a class="alt" href="https://github.com/michael-borck/winnow/releases/download/v1.3.0/Winnow-1.3.0-arm64-mac.zip" download>or ZIP</a>
+          <a class="dl" href="https://github.com/michael-borck/winnow/releases/download/v1.4.0/Winnow-1.4.0-arm64.dmg" download>Download arm64 DMG</a>
+          <a class="alt" href="https://github.com/michael-borck/winnow/releases/download/v1.4.0/Winnow-1.4.0-arm64-mac.zip" download>or ZIP</a>
         </div>
         <div class="download-card">
           <h3>macOS — Intel</h3>
           <p>For Intel-based Macs.</p>
           <span class="meta">DMG · signed and notarized</span>
-          <a class="dl" href="https://github.com/michael-borck/winnow/releases/download/v1.3.0/Winnow-1.3.0.dmg" download>Download Intel DMG</a>
-          <a class="alt" href="https://github.com/michael-borck/winnow/releases/download/v1.3.0/Winnow-1.3.0-mac.zip" download>or ZIP</a>
+          <a class="dl" href="https://github.com/michael-borck/winnow/releases/download/v1.4.0/Winnow-1.4.0.dmg" download>Download Intel DMG</a>
+          <a class="alt" href="https://github.com/michael-borck/winnow/releases/download/v1.4.0/Winnow-1.4.0-mac.zip" download>or ZIP</a>
         </div>
         <div class="download-card">
           <h3>Windows — 64-bit</h3>
           <p>Windows 10 and 11.</p>
           <span class="meta">NSIS installer · unsigned</span>
-          <a class="dl" href="https://github.com/michael-borck/winnow/releases/download/v1.3.0/Winnow-Setup-1.3.0.exe" download>Download installer</a>
+          <a class="dl" href="https://github.com/michael-borck/winnow/releases/download/v1.4.0/Winnow-Setup-1.4.0.exe" download>Download installer</a>
         </div>
         <div class="download-card">
           <h3>Linux — AppImage</h3>
           <p>Portable build for most x86_64 distributions.</p>
           <span class="meta">AppImage · no install step</span>
-          <a class="dl" href="https://github.com/michael-borck/winnow/releases/download/v1.3.0/Winnow-1.3.0-x86_64.AppImage" download>Download AppImage</a>
+          <a class="dl" href="https://github.com/michael-borck/winnow/releases/download/v1.4.0/Winnow-1.4.0-x86_64.AppImage" download>Download AppImage</a>
         </div>
         <div class="download-card">
           <h3>Linux — Debian/Ubuntu</h3>
           <p>For Debian-based x86_64 distributions.</p>
           <span class="meta">.deb package</span>
-          <a class="dl" href="https://github.com/michael-borck/winnow/releases/download/v1.3.0/Winnow-1.3.0-amd64.deb" download>Download .deb</a>
+          <a class="dl" href="https://github.com/michael-borck/winnow/releases/download/v1.4.0/Winnow-1.4.0-amd64.deb" download>Download .deb</a>
         </div>
         <div class="download-card">
           <h3>Command line</h3>
@@ -353,7 +353,7 @@
         <h3>Install the CLI</h3>
         <pre><code>npm install -g @michaelborck/winnow-cli
 winnow --help</code></pre>
-        <p>Version 1.3.0 · <a href="https://github.com/michael-borck/winnow/blob/main/CHANGELOG.md">release notes</a> · MIT licensed</p>
+        <p>Version 1.4.0 · <a href="https://github.com/michael-borck/winnow/blob/main/CHANGELOG.md">release notes</a> · MIT licensed</p>
       </div>
 
       <p class="download-note">
@@ -412,7 +412,7 @@ winnow --help</code></pre>
       <div class="kicker">What works now</div>
       <h2>A real CLI and desktop app, verified against real indexes.</h2>
       <p class="sub">
-        The v1.3 build retrieves, deduplicates, verifies and ranks, then carries
+        The v1.4 build retrieves, deduplicates, verifies and ranks, then carries
         the verified set through screening, extraction and drafting. The same
         project works from the CLI, the local web UI or the desktop app.
       </p>
@@ -527,8 +527,8 @@ winnow doctor</code></pre>
           <div class="mark">CITE</div>
           <h3>Real citation styles</h3>
           <p>Citations render through citeproc in APA, Vancouver or Harvard, or
-          from a custom CSL file. Exports cover BibTeX, CSL-JSON, CSV and
-          JSON.</p>
+          from a custom CSL file. Drafts export as Markdown or Word; sources
+          export as BibTeX, CSL-JSON, CSV and JSON from the app.</p>
         </div>
         <div class="card">
           <div class="mark">REPLAY</div>
@@ -545,7 +545,8 @@ winnow doctor</code></pre>
         <code>--format json|csv|bibtex|csl</code> for exports. The desktop app
         packages the server and web UI, with a Search tab, citation searching
         and attestation in the Sources tab, evidence editing, draft progress
-        and Cancel, draft copy and download, and side-by-side draft comparison.
+        and Cancel, draft copy and download, side-by-side draft comparison, and
+        export to Word, BibTeX, CSL-JSON and CSV.
       </p>
     </div>
   </section>
@@ -603,6 +604,11 @@ winnow doctor</code></pre>
             <tr>
               <td>v1.3</td>
               <td>Backward and forward citation searching in the CLI and desktop app; attestation for sources without a DOI; draft progress, stance placement and repeat checks</td>
+              <td class="done">Released</td>
+            </tr>
+            <tr>
+              <td>v1.4</td>
+              <td>Export from the app: Word drafts, BibTeX and CSL-JSON references, evidence CSV; OpenAlex and Semantic Scholar keys and a polite-pool email in Search settings</td>
               <td class="done">Released</td>
             </tr>
             <tr>
@@ -667,7 +673,7 @@ winnow doctor</code></pre>
 
 <script>
 (() => {
-  const VERSION = '1.3.0';
+  const VERSION = '1.4.0';
   const BASE = 'https://github.com/michael-borck/winnow/releases/download/v' + VERSION + '/';
   const assets = {
     'mac-arm64': {
