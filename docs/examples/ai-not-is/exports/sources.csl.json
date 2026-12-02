@@ -1,0 +1,465 @@
+[
+  {
+    "id": "doi:10.62273/eqze3625",
+    "type": "article-journal",
+    "title": "A Framework for a Master’s in Applied Artificial Intelligence Program in Computer and Information Systems Discipline",
+    "author": [
+      {
+        "family": "Shahid",
+        "given": "Abdur"
+      },
+      {
+        "family": "Mishra",
+        "given": "Sushma"
+      }
+    ],
+    "note": "winnow: citable",
+    "issued": {
+      "date-parts": [
+        [
+          2024
+        ]
+      ]
+    },
+    "container-title": "Journal of Information Systems Education",
+    "DOI": "10.62273/eqze3625",
+    "URL": "https://doi.org/10.62273/eqze3625"
+  },
+  {
+    "id": "doi:10.17705/1cais.05017",
+    "type": "article-journal",
+    "title": "Artificial Intelligence in Information Systems: State of the Art and Research Roadmap",
+    "author": [
+      {
+        "family": "Ågerfalk",
+        "given": "Pär J."
+      },
+      {
+        "family": "Conboy",
+        "given": "Kieran"
+      },
+      {
+        "family": "Crowston",
+        "given": "Kevin"
+      },
+      {
+        "family": "Lundström",
+        "given": "Jenny S. Z. Eriksson"
+      },
+      {
+        "family": "Järvenpää",
+        "given": "Sirkka L."
+      },
+      {
+        "family": "Ram",
+        "given": "Sudha"
+      },
+      {
+        "family": "Mikalef",
+        "given": "Patrick"
+      }
+    ],
+    "note": "winnow: citable",
+    "issued": {
+      "date-parts": [
+        [
+          2022
+        ]
+      ]
+    },
+    "container-title": "Communications of the Association for Information Systems",
+    "DOI": "10.17705/1cais.05017",
+    "URL": "https://doi.org/10.17705/1cais.05017",
+    "abstract": "Many would argue that artificial intelligence (AI) is not only technology but also a paradigmatic shift in the relationship between humans and machines. Much literature assumes that AI-powered practices substantially differ from and profoundly change organizational structures, communication, affordances, and ecosystems. However, AI research remains fragmented and often lacks clarity. While the information systems (IS) discipline can play a pivotal role in AI’s emergence and use, the discipline needs a clear direction that specifies how it can contribute and its key research themes and questions. This paper draws on a professional development workshop that we organized at the 2020 International Conference on Information Systems and the discussions that followed. We summarize and synthesize how AI has impacted organizational practices over five decades and provide views from various perspectives. We identify weaknesses in the current AI literature as measured against conceptual clarity, theoretical glue, cumulative tradition, parsimony, and applicability. We also identify direct actions that the IS research community can undertake to address these issues. Finally, we propose a next-step research agenda to guide AI research in the coming years."
+  },
+  {
+    "id": "doi:10.18127/j20700814-202604-09",
+    "type": "article-journal",
+    "title": "Fending off uncertainty in the discipline of specialization using generative artificial intelligence",
+    "author": [
+      {
+        "family": "Vorona",
+        "given": "S.G."
+      },
+      {
+        "family": "Kalinin",
+        "given": "T.V."
+      },
+      {
+        "family": "Vorona",
+        "given": "M.S."
+      }
+    ],
+    "note": "winnow: citable",
+    "issued": {
+      "date-parts": [
+        [
+          2026
+        ]
+      ]
+    },
+    "container-title": "Information-measuring and Control Systems",
+    "DOI": "10.18127/j20700814-202604-09",
+    "URL": "https://doi.org/10.18127/j20700814-202604-09",
+    "abstract": "Key changes are expected in the creation of radio engineering systems this year, based on current trends and technological innovations. Changes in radio engineering systems will be driven by the convergence of AI, satellite technologies, and new security standards. These innovations will affect both civilian and military spheres. In the process of educational activity, the student is in the educational space, which determines the features of the formation of a professional specialist. The basic laws of his development are related to reducing the uncertainty of personal ideas about the field of professional activity in which he will perform his work functions after graduation. It should be noted that the state of uncertainty in the education system arises not only among students, but also among teachers and in the education system as a whole. Trends in the development of radio engineering systems and the principle of uncertainty pose a task that can be solved in order to increase the likelihood of achieving educational results. Significant changes are also expected in the field of radar due to the development of artificial intelligence technologies, new materials and the integration of innovative approaches. Radar is becoming smarter, more compact, and more multitasking. The main drivers are the fight against stealth technologies, the need for autonomous systems, and environmental requirements. These changes will affect both the military and civilian areas, which requires operational changes in education. Today, higher education institutions are faced with a new technological breakthrough – generative artificial intelligence (GII). It is defined as a technology used by a deep learning model to create original information materials in response to a human request [6]. Unlike traditional AI, generative AI creates new ones based on the information it has been provided with. Generative AI offers unique solutions for educational tasks. It can not only analyze large amounts of data about students, but also generate customized learning materials that match their knowledge levels and preferences. Moreover, it is important to provide feedback. Generative AI can generate reports on student progress and areas that need attention. Generative AI and pedagogical design represent an effective alliance that can change the approach to learning and improve its quality."
+  },
+  {
+    "id": "doi:10.1016/j.ijinfomgt.2021.102383",
+    "type": "article-journal",
+    "title": "Artificial intelligence in information systems research: A systematic literature review and research agenda",
+    "author": [
+      {
+        "family": "Collins",
+        "given": "Christopher"
+      },
+      {
+        "family": "Dennehy",
+        "given": "Denis"
+      },
+      {
+        "family": "Conboy",
+        "given": "Kieran"
+      },
+      {
+        "family": "Mikalef",
+        "given": "Patrick"
+      }
+    ],
+    "note": "winnow: citable",
+    "issued": {
+      "date-parts": [
+        [
+          2021
+        ]
+      ]
+    },
+    "container-title": "International Journal of Information Management",
+    "DOI": "10.1016/j.ijinfomgt.2021.102383",
+    "URL": "https://doi.org/10.1016/j.ijinfomgt.2021.102383",
+    "abstract": "AI has received increased attention from the information systems (IS) research community in recent years. There is, however, a growing concern that research on AI could experience a lack of cumulative building of knowledge, which has overshadowed IS research previously. This study addresses this concern, by conducting a systematic literature review of AI research in IS between 2005 and 2020. The search strategy resulted in 1877 studies, of which 98 were identified as primary studies and a synthesise of key themes that are pertinent to this study is presented. In doing so, this study makes important contributions, namely (i) an identification of the current reported business value and contributions of AI, (ii) research and practical implications on the use of AI and (iii) opportunities for future AI research in the form of a research agenda."
+  },
+  {
+    "id": "doi:10.17705/1cais.05209",
+    "type": "article-journal",
+    "title": "Artificial Intelligence for Sustainability—A Systematic Review of Information Systems Literature",
+    "author": [
+      {
+        "family": "Schoormann",
+        "given": "Thorsten"
+      },
+      {
+        "family": "Strobel",
+        "given": "Gero"
+      },
+      {
+        "family": "Möller",
+        "given": "Frederik"
+      },
+      {
+        "family": "ISST",
+        "given": "TU Dortmund/Fraunhofer"
+      },
+      {
+        "family": "Petrik",
+        "given": "Dimitri"
+      },
+      {
+        "family": "Zschech",
+        "given": "Patrick"
+      }
+    ],
+    "note": "winnow: citable",
+    "issued": {
+      "date-parts": [
+        [
+          2023
+        ]
+      ]
+    },
+    "container-title": "Communications of the Association for Information Systems",
+    "DOI": "10.17705/1cais.05209",
+    "URL": "https://doi.org/10.17705/1cais.05209",
+    "abstract": "The booming adoption of Artificial Intelligence (AI) likewise poses benefits and challenges. In this paper, we particularly focus on the bright side of AI and its promising potential to face our society’s grand challenges. Given this potential, different studies have already conducted valuable work by conceptualizing specific facets of AI and sustainability, including reviews on AI and Information Systems (IS) research or AI and business values. Nonetheless, there is still little holistic knowledge at the intersection of IS, AI, and sustainability. This is problematic because the IS discipline, with its socio-technical nature, has the ability to integrate perspectives beyond the currently dominant technological one as well as can advance both theory and the development of purposeful artifacts. To bridge this gap, we disclose how IS research currently makes use of AI to boost sustainable development. Based on a systematically collected corpus of 95 articles, we examine sustainability goals, data inputs, technologies and algorithms, and evaluation approaches that define the current state of the art within the IS discipline. This comprehensive overview enables us to make more informed investments (e.g., policy and practice) as well as to discuss blind spots and possible directions for future research."
+  },
+  {
+    "id": "doi:10.1145/3430360",
+    "type": "article-journal",
+    "title": "Trailblazing the Artificial Intelligence for Cybersecurity Discipline",
+    "author": [
+      {
+        "family": "Samtani",
+        "given": "Sagar"
+      },
+      {
+        "family": "Kantarcioglu",
+        "given": "Murat"
+      },
+      {
+        "family": "Chen",
+        "given": "Hsinchun"
+      }
+    ],
+    "note": "winnow: citable",
+    "issued": {
+      "date-parts": [
+        [
+          2020
+        ]
+      ]
+    },
+    "container-title": "ACM Transactions on Management Information Systems",
+    "DOI": "10.1145/3430360",
+    "URL": "https://doi.org/10.1145/3430360",
+    "abstract": "Cybersecurity has rapidly emerged as a grand societal challenge of the 21st century. Innovative solutions to proactively tackle emerging cybersecurity challenges are essential to ensuring a safe and secure society. Artificial Intelligence (AI) has rapidly emerged as a viable approach for sifting through terabytes of heterogeneous cybersecurity data to execute fundamental cybersecurity tasks, such as asset prioritization, control allocation, vulnerability management, and threat detection, with unprecedented efficiency and effectiveness. Despite its initial promise, AI and cybersecurity have been traditionally siloed disciplines that relied on disparate knowledge and methodologies. Consequently, the AI for Cybersecurity discipline is in its nascency. In this article, we aim to provide an important step to progress the AI for Cybersecurity discipline. We first provide an overview of prevailing cybersecurity data, summarize extant AI for Cybersecurity application areas, and identify key limitations in the prevailing landscape. Based on these key issues, we offer a multi-disciplinary AI for Cybersecurity roadmap that centers on major themes such as cybersecurity applications and data, advanced AI methodologies for cybersecurity, and AI-enabled decision making. To help scholars and practitioners make significant headway in tackling these grand AI for Cybersecurity issues, we summarize promising funding mechanisms from the National Science Foundation (NSF) that can support long-term, systematic research programs. We conclude this article with an introduction of the articles included in this special issue."
+  },
+  {
+    "id": "doi:10.1287/isre.2024.0970",
+    "type": "article-journal",
+    "title": "Artificial Intelligence, CEO Turnover, and Exploration Orientation in Firm Innovation",
+    "author": [
+      {
+        "family": "Lou",
+        "given": "Bowen"
+      },
+      {
+        "family": "Ma",
+        "given": "Xinyu"
+      },
+      {
+        "family": "Wu",
+        "given": "Lynn"
+      }
+    ],
+    "note": "winnow: citable",
+    "issued": {
+      "date-parts": [
+        [
+          2025
+        ]
+      ]
+    },
+    "container-title": "Information Systems Research",
+    "DOI": "10.1287/isre.2024.0970",
+    "URL": "https://doi.org/10.1287/isre.2024.0970",
+    "abstract": "Leadership transitions often create uncertainty in corporate innovation. Our study shows that artificial intelligence (AI) plays a crucial role in helping firms navigate these transitions. Using data on patents, job postings, and CEO turnover across U.S. public firms, we find that organizations with stronger AI investment are more successful in pursuing explorative innovation after CEO turnover. AI enables this shift by helping leaders overcome two common barriers: managerial myopia, the tendency to rely on familiar past practices, and information overload, which can overwhelm new executives. Firms that leverage AI more effectively reallocate resources to research and development, elevate innovation as a strategic priority, and launch new initiatives. These effects are especially pronounced in manufacturing industries and when CEOs have science, technology, engineering, and mathematics backgrounds. For practice, our findings highlight AI as a strategic capability that helps firms sustain organizational creativity during leadership change. For policy, they suggest that promoting AI adoption could strengthen innovation dynamism and competitiveness in rapidly changing environments."
+  },
+  {
+    "id": "doi:10.1007/s12525-022-00598-0",
+    "type": "article-journal",
+    "title": "Artificial intelligence and machine learning",
+    "author": [
+      {
+        "family": "Kühl",
+        "given": "Niklas"
+      },
+      {
+        "family": "Schemmer",
+        "given": "Max"
+      },
+      {
+        "family": "Goutier",
+        "given": "Marc"
+      },
+      {
+        "family": "Satzger",
+        "given": "Gerhard"
+      }
+    ],
+    "note": "winnow: citable",
+    "issued": {
+      "date-parts": [
+        [
+          2022
+        ]
+      ]
+    },
+    "container-title": "Electronic Markets",
+    "DOI": "10.1007/s12525-022-00598-0",
+    "URL": "https://doi.org/10.1007/s12525-022-00598-0",
+    "abstract": "Within the last decade, the application of “artificial intelligence” and “machine learning” has become popular across multiple disciplines, especially in information systems. The two terms are still used inconsistently in academia and industry—sometimes as synonyms, sometimes with different meanings. With this work, we try to clarify the relationship between these concepts. We review the relevant literature and develop a conceptual framework to specify the role of machine learning in building (artificial) intelligent agents. Additionally, we propose a consistent typology for AI-based information systems. We contribute to a deeper understanding of the nature of both concepts and to more terminological clarity and guidance—as a starting point for interdisciplinary discussions and future research."
+  },
+  {
+    "id": "doi:10.1177/02683962211048201",
+    "type": "article-journal",
+    "title": "Artificial intelligence and the conduct of literature reviews",
+    "author": [
+      {
+        "family": "Wagner",
+        "given": "Gerit"
+      },
+      {
+        "family": "Lukyanenko",
+        "given": "Roman"
+      },
+      {
+        "family": "Paré",
+        "given": "Guy"
+      }
+    ],
+    "note": "winnow: citable",
+    "issued": {
+      "date-parts": [
+        [
+          2021
+        ]
+      ]
+    },
+    "container-title": "Journal of Information Technology",
+    "DOI": "10.1177/02683962211048201",
+    "URL": "https://doi.org/10.1177/02683962211048201",
+    "abstract": "Artificial intelligence (AI) is beginning to transform traditional research practices in many areas. In this context, literature reviews stand out because they operate on large and rapidly growing volumes of documents, that is, partially structured (meta)data, and pervade almost every type of paper published in information systems research or related social science disciplines. To familiarize researchers with some of the recent trends in this area, we outline how AI can expedite individual steps of the literature review process. Considering that the use of AI in this context is in an early stage of development, we propose a comprehensive research agenda for AI-based literature reviews (AILRs) in our field. With this agenda, we would like to encourage design science research and a broader constructive discourse on shaping the future of AILRs in research."
+  },
+  {
+    "id": "doi:10.1145/3469213.3470676",
+    "type": "paper-conference",
+    "title": "Research on 5G Based Artificial Intelligence Technology and Its Development Trend",
+    "author": [
+      {
+        "family": "Ding",
+        "given": "Zhiyong"
+      }
+    ],
+    "note": "winnow: citable",
+    "issued": {
+      "date-parts": [
+        [
+          2021
+        ]
+      ]
+    },
+    "container-title": "2021 2nd International Conference on Artificial Intelligence and Information Systems",
+    "DOI": "10.1145/3469213.3470676",
+    "URL": "https://doi.org/10.1145/3469213.3470676"
+  },
+  {
+    "id": "doi:10.1287/isre.2019.0493",
+    "type": "article-journal",
+    "title": "The Anchoring Effect, Algorithmic Fairness, and the Limits of Information Transparency for Emotion Artificial Intelligence",
+    "author": [
+      {
+        "family": "Rhue",
+        "given": "Lauren"
+      }
+    ],
+    "note": "winnow: citable",
+    "issued": {
+      "date-parts": [
+        [
+          2024
+        ]
+      ]
+    },
+    "container-title": "Information Systems Research",
+    "DOI": "10.1287/isre.2019.0493",
+    "URL": "https://doi.org/10.1287/isre.2019.0493",
+    "abstract": "Emotion artificial intelligence (AI) is shown to vary systematically in its ability to accurately identify emotions, and this variation creates potential biases. In this paper, we conduct an experiment involving three commercially available emotion AI systems and a group of human labelers tasked with identifying emotions from two image data sets. The study focuses on the alignment between facial expressions and the emotion labels assigned by both the AI and humans. Importantly, human labelers are given the AI's scores and informed about its algorithmic fairness measures. This paper presents several key findings. First, the labelers' scores are affected by the emotion AI scores, consistent with the anchoring effect. Second, information transparency about the AI's fairness does not uniformly affect human labeling across different emotions. Moreover, information transparency can even increase human inconsistencies. Plus, significant inconsistencies in the scoring among different emotion AI models cast doubt on their reliability. Overall, the study highlights the limitations of individual decision making and information transparency regarding algorithmic fairness measures in addressing algorithmic fairness. These findings underscore the complexity of integrating emotion AI into practice and emphasize the need for careful policies on emotion AI."
+  },
+  {
+    "id": "doi:10.1021/acs.chemrev.2c00012",
+    "type": "article-journal",
+    "title": "Artificial Intelligence in Meta-optics",
+    "author": [
+      {
+        "family": "Chen",
+        "given": "Mu Ku"
+      },
+      {
+        "family": "Liu",
+        "given": "Xiaoyuan"
+      },
+      {
+        "family": "Sun",
+        "given": "Yanni"
+      },
+      {
+        "family": "Tsai",
+        "given": "Din Ping"
+      }
+    ],
+    "note": "winnow: citable",
+    "issued": {
+      "date-parts": [
+        [
+          2022
+        ]
+      ]
+    },
+    "container-title": "Chemical Reviews",
+    "DOI": "10.1021/acs.chemrev.2c00012",
+    "URL": "https://doi.org/10.1021/acs.chemrev.2c00012",
+    "abstract": "Recent years have witnessed promising artificial intelligence (AI) applications in many disciplines, including optics, engineering, medicine, economics, and education. In particular, the synergy of AI and meta-optics has greatly benefited both fields. Meta-optics are advanced flat optics with novel functions and light-manipulation abilities. The optical properties can be engineered with a unique design to meet various optical demands. This review offers comprehensive coverage of meta-optics and artificial intelligence in synergy. After providing an overview of AI and meta-optics, we categorize and discuss the recent developments integrated by these two topics, namely AI for meta-optics and meta-optics for AI. The former describes how to apply AI to the research of meta-optics for design, simulation, optical information analysis, and application. The latter reports the development of the optical Al system and computation via meta-optics. This review will also provide an in-depth discussion of the challenges of this interdisciplinary field and indicate future directions. We expect that this review will inspire researchers in these fields and benefit the next generation of intelligent optical device design."
+  },
+  {
+    "id": "doi:10.2139/ssrn.5745703",
+    "type": "article-journal",
+    "title": "DAIL: Discipline-Based Artificial Intelligence Literacy",
+    "author": [
+      {
+        "family": "Zhai",
+        "given": "Xiaoming"
+      }
+    ],
+    "note": "winnow: citable",
+    "issued": {
+      "date-parts": [
+        [
+          2025
+        ]
+      ]
+    },
+    "DOI": "10.2139/ssrn.5745703",
+    "URL": "https://doi.org/10.2139/ssrn.5745703"
+  },
+  {
+    "id": "doi:10.1007/978-3-031-52120-1_5",
+    "type": "paper-conference",
+    "title": "Artificial Intelligence in Information Systems Research: A Socio-technical Perspective",
+    "author": [
+      {
+        "family": "Safaei",
+        "given": "Dorsa"
+      },
+      {
+        "family": "Haki",
+        "given": "Kazem"
+      },
+      {
+        "family": "Morin",
+        "given": "Jean‐Henry"
+      }
+    ],
+    "note": "winnow: citable",
+    "issued": {
+      "date-parts": [
+        [
+          2024
+        ]
+      ]
+    },
+    "container-title": "Lecture notes in information systems and organisation",
+    "DOI": "10.1007/978-3-031-52120-1_5",
+    "URL": "https://doi.org/10.1007/978-3-031-52120-1_5"
+  },
+  {
+    "id": "doi:10.1080/03155986.2024.2406729",
+    "type": "article-journal",
+    "title": "Preface: special issue on artificial intelligence for operations research",
+    "author": [
+      {
+        "family": "Ghaddar",
+        "given": "Bissan"
+      }
+    ],
+    "note": "winnow: citable",
+    "issued": {
+      "date-parts": [
+        [
+          2024
+        ]
+      ]
+    },
+    "container-title": "INFOR: Information Systems and Operational Research",
+    "DOI": "10.1080/03155986.2024.2406729",
+    "URL": "https://doi.org/10.1080/03155986.2024.2406729"
+  }
+]

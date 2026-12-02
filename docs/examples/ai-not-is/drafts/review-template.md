@@ -1,6 +1,6 @@
 # Literature review: artificial intelligence information systems discipline research
 
-*Template writer. 41 kept, 0 held, 0 dropped. 7 included sources, 7 with confirmed evidence, 38 claims. Support check not run.*
+*Template writer. 40 kept, 0 held, 1 dropped. 7 included sources, 7 with confirmed evidence, 38 claims. Support check not run.*
 
 ## Overview
 
@@ -29,8 +29,6 @@ The review includes 7 sources; 7 have confirmed evidence and 38 claims are avail
 (Ågerfalk et al., 2022) Synthesis of a 2020 ICIS professional development workshop.
 
 (Collins et al., 2021) Systematic literature review.
-
-(Schoormann et al., 2023) Systematic literature review.
 
 (Lou et al., 2025) Archival analysis of patents, job postings and CEO turnover.
 
@@ -99,6 +97,10 @@ The review includes 7 sources; 7 have confirmed evidence and 38 claims are avail
 ## Synthesis
 
 The confirmed evidence covers multiple sources. (Ågerfalk et al., 2022; Collins et al., 2021)
+
+## Appendix: dropped sentences
+
+- {{cite:doi:10.17705/1cais.05209}} Systematic literature review. — repeats an earlier sentence
 
 ## References
 

@@ -1,6 +1,6 @@
 # Argument: AI is not information systems; IS research studies the use, management and consequences of AI rather than building AI itself.
 
-*Template writer. 42 kept, 0 held, 0 dropped. 7 included sources, 7 with confirmed evidence, 38 claims. Support check not run.*
+*Template writer. 41 kept, 0 held, 1 dropped. 7 included sources, 7 with confirmed evidence, 38 claims. Support check not run.*
 
 ## Argument map
 
@@ -43,8 +43,6 @@ The map has 5 supporting, 1 opposing, 1 mixed and 0 unclear sources, with 0 unla
 (Collins et al., 2021) IS contributions concern business value and use of AI.
 
 (Schoormann et al., 2023) IS research applying AI to sustainability.
-
-(Schoormann et al., 2023) Systematic literature review.
 
 (Schoormann et al., 2023) 95 articles.
 
@@ -107,6 +105,10 @@ The evidence is divided on this thesis. (Collins et al., 2021; Kühl et al., 202
 ## What would change the conclusion
 
 A confirmed source that contradicts the strongest opposing evidence would change the conclusion.
+
+## Appendix: dropped sentences
+
+- {{cite:doi:10.17705/1cais.05209}} Systematic literature review. — repeats an earlier sentence
 
 ## References
 

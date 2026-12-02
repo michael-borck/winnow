@@ -1,10 +1,14 @@
 # Worked example: "AI is not information systems"
 
 A complete Winnow run on one question, from search to draft, using live
-OpenAlex and Crossref data on 2 December 2026. It shows what each stage
-produces and what the checks do. It is a demonstration, not a finished review:
-fifteen sources is a small sample, and a real review would screen the chased
-citations (step 6) and read full texts.
+OpenAlex and Crossref data. It was first run on 2 December 2026 and rerun on
+3 December 2026 with Winnow 1.4.0. The rerun returned the same 15 sources in
+the same order, the recorded decisions, evidence and stance labels applied
+unchanged, and the chase found the same 32 papers the same way. Citation
+counts and decision timestamps are the only values that moved. It shows what
+each stage produces and what the checks do. It is a demonstration, not a
+finished review: fifteen sources is a small sample, and a real review would
+screen the chased citations (step 6) and read full texts.
 
 **Question:** Is artificial intelligence part of the information systems
 discipline, or a distinct field that IS studies?
@@ -52,7 +56,20 @@ winnow review . --out drafts/review-template.md   # without the brief
 # 6. Chase citations from the 7 included sources: 25 new sources kept,
 #    the 7 included ones carried over with their decisions
 winnow chase . --from-included --limit 25 --format csv --out exports/chase.csv
+
+# 7. Export: files for a reference manager, the evidence table, and a Word draft
+winnow export . --kind sources --format bibtex --out exports/sources.bib
+winnow export . --kind sources --format csl --out exports/sources.csl.json
+winnow export . --kind sources --format csv --out exports/sources.csv
+winnow export . --kind evidence --format csv --out exports/evidence.csv
+winnow export . --kind draft --format docx --draft <draft-id> --out drafts/argument-model-gemma4.docx
 ```
+
+The two model drafts are the ones written on 2 December. A model words a draft
+differently each time, so they were kept rather than regenerated; everything
+else in this folder comes from the 3 December rerun. The desktop app has the
+same exports as buttons: Sources (BibTeX, CSL-JSON, CSV), Evidence (CSV) and
+Drafts (Markdown or Word).
 
 ## Files
 
@@ -61,12 +78,15 @@ winnow chase . --from-included --limit 25 --format csv --out exports/chase.csv
 | [brief.md](brief.md) | Question, thesis, filters and criteria |
 | [exports/sources.csv](exports/sources.csv) | The 15 selected sources with verification axes |
 | [exports/sources.bib](exports/sources.bib) | The same sources as BibTeX |
+| [exports/sources.csl.json](exports/sources.csl.json) | The same sources as CSL-JSON, for Zotero and other reference managers |
 | [exports/screen-decisions.csv](exports/screen-decisions.csv) | Include/exclude decisions with reasons |
 | [exports/screening.csv](exports/screening.csv) | Decisions next to the tool's suggestions |
 | [exports/evidence-confirmed.json](exports/evidence-confirmed.json) | Confirmed evidence values, each with its quote |
+| [exports/evidence.csv](exports/evidence.csv) | The 38 confirmed values with their quotes, and the tool's suggestions beside them |
 | [exports/stance.csv](exports/stance.csv) | Stance labels relative to the thesis |
 | [exports/chase.csv](exports/chase.csv) | Chase run: the 7 included sources, then 25 new ones with how each was found |
 | [drafts/argument-model-gemma4.md](drafts/argument-model-gemma4.md) | Argument written by a local model (gemma4), after checks |
+| [drafts/argument-model-gemma4.docx](drafts/argument-model-gemma4.docx) | The gemma4 argument as a Word document |
 | [drafts/argument-model-qwen3.md](drafts/argument-model-qwen3.md) | Argument written by a smaller local model (qwen3:4b), after checks |
 | [drafts/argument-template.md](drafts/argument-template.md) | Argument from the deterministic template writer |
 | [drafts/review-template.md](drafts/review-template.md) | Structured review from the template writer |
@@ -100,7 +120,11 @@ winnow chase . --from-included --limit 25 --format csv --out exports/chase.csv
   three. OpenAlex and Semantic Scholar have no reference list for Ågerfalk et
   al. (2022), so only its citing papers were found.
 - **The template drafts** list confirmed evidence section by section. They are
-  faithful but read as structured notes, not prose.
+  faithful but read as structured notes, not prose. Two sources share a method
+  value: Collins et al. (2021) and Ågerfalk et al. (2022) both use *Systematic
+  literature review*. The argument keeps the first sentence and drops the
+  second as a repeat (check 8), and the dropped sentence is listed in the
+  draft's appendix.
 - **The screening suggestions are weak.** The heuristic suggested including
   *Artificial Intelligence in Meta-optics*; the human decision excluded it.
 - **One reference has a garbled author.** Crossref lists an affiliation,
