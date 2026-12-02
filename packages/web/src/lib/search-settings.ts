@@ -1,12 +1,15 @@
 // Search provider settings for the Winnow desktop/web UI.
 //
-// API keys live in sessionStorage and are sent only with a search request to
-// the local server. They are never written to the project database, exports,
-// or long-lived storage. Non-secret preferences live in localStorage.
+// API keys live in sessionStorage and are sent only with a request to the
+// local server. They are never written to the project database, exports, or
+// long-lived storage. Non-secret preferences live in localStorage.
 
 export interface SearchSettings {
+  mailto: string;
   braveApiKey: string;
   serperApiKey: string;
+  openAlexApiKey: string;
+  s2ApiKey: string;
   searxngUrl: string;
   fallbackEnabled: boolean;
   fallbackOrder: string;
@@ -14,11 +17,19 @@ export interface SearchSettings {
 
 const SETTINGS_KEY = 'winnow-search-settings';
 const SECRETS_KEY = 'winnow-search-secrets';
-const SECRET_KEYS = ['braveApiKey', 'serperApiKey'] as const;
+const SECRET_KEYS = [
+  'braveApiKey',
+  'serperApiKey',
+  'openAlexApiKey',
+  's2ApiKey',
+] as const;
 
 export const EMPTY_SEARCH_SETTINGS: SearchSettings = {
+  mailto: '',
   braveApiKey: '',
   serperApiKey: '',
+  openAlexApiKey: '',
+  s2ApiKey: '',
   searxngUrl: '',
   fallbackEnabled: true,
   fallbackOrder: 'brave,serper,searxng',

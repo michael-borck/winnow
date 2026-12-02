@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react';
 import {
+  apiDownload,
   apiGet,
   apiPost,
   apiPostWithProgress,
@@ -226,7 +227,8 @@ function AboutTab() {
         <li>Your library, notes, drafts, and payloads live in a local SQLite file.</li>
         <li>Network access is limited to scholarly APIs and the model endpoint you configure.</li>
         <li>A local model is the default. A cloud model is optional and never part of the correctness path.</li>
-        <li>API keys come from the environment and are never written to the database, logs, or exports.</li>
+        <li>API keys typed in Search settings stay in this tab, go only to the local server, and are never written to the database, logs, or exports. The CLI reads them from the environment.</li>
+        <li>Drafts export as Markdown or Word (.docx); sources export as BibTeX, CSL-JSON or CSV, and only sources that pass the citability rule enter a bibliography.</li>
         <li>There is no telemetry, analytics, or cloud sync.</li>
       </ul>
 
@@ -310,6 +312,9 @@ function SearchTab({
         until: until ? Number(until) : undefined,
         greyLiterature,
         checkLinks,
+        mailto: settings.mailto.trim() || undefined,
+        openAlexApiKey: settings.openAlexApiKey || undefined,
+        s2ApiKey: settings.s2ApiKey || undefined,
         braveApiKey: settings.braveApiKey || undefined,
         serperApiKey: settings.serperApiKey || undefined,
         searxngUrl: settings.searxngUrl || undefined,
@@ -406,10 +411,53 @@ function SearchTab({
         <details className="search-settings">
           <summary>Search provider settings</summary>
           <p className="muted">
-            Keys stay in this tab and are sent only to the local server for this
-            search. The CLI reads BRAVE_API_KEY, SERPER_API_KEY and SEARXNG_URL
-            from the environment.
+            Keys stay in this tab and are sent only to the local server for each
+            request. They are never written to the database, logs or exports.
+            The CLI reads the same values from the environment.
           </p>
+          <div className="row">
+            <label>
+              OpenAlex API key
+              <input
+                type="password"
+                autoComplete="off"
+                value={settings.openAlexApiKey}
+                onChange={(event) =>
+                  setSettings({ ...settings, openAlexApiKey: event.target.value })
+                }
+              />
+            </label>
+            <label>
+              Semantic Scholar API key
+              <input
+                type="password"
+                autoComplete="off"
+                value={settings.s2ApiKey}
+                onChange={(event) =>
+                  setSettings({ ...settings, s2ApiKey: event.target.value })
+                }
+              />
+            </label>
+          </div>
+          <label>
+            Polite-pool email
+            <input
+              type="email"
+              autoComplete="off"
+              value={settings.mailto}
+              onChange={(event) =>
+                setSettings({ ...settings, mailto: event.target.value })
+              }
+              placeholder="you@university.edu"
+            />
+          </label>
+          <p className="muted">
+            An OpenAlex key raises its free allowance; a Semantic Scholar key
+            raises its limit for citation searching. The email puts OpenAlex,
+            Crossref and Semantic Scholar requests in their polite pools. It is
+            sent to those services only.
+          </p>
+          <h4>Grey-literature web search</h4>
           <div className="row">
             <label>
               Brave API key
@@ -510,6 +558,23 @@ function SourcesTab({
 }) {
   const [data, setData] = useState<SourcesResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
+
+  async function exportSources(format: 'bibtex' | 'csl' | 'csv'): Promise<void> {
+    setExporting(true);
+    setExportError(null);
+    try {
+      await apiDownload(
+        `/api/export?run=${encodeURIComponent(runId)}&kind=sources&format=${format}`,
+        `winnow-sources.${format === 'bibtex' ? 'bib' : format === 'csl' ? 'json' : 'csv'}`,
+      );
+    } catch (err) {
+      setExportError(errorText(err));
+    } finally {
+      setExporting(false);
+    }
+  }
 
   useEffect(() => {
     let cancelled = false;
@@ -551,6 +616,30 @@ function SourcesTab({
         seedable={data.seedable ?? 0}
         onOpenRun={onOpenRun}
       />
+      {data.sources.length ? (
+        <div className="export-bar">
+          <span className="muted small">
+            Export this run{"'"}s {data.sources.length} sources. Bibliographies keep
+            only sources that pass the citability rule.
+          </span>
+          <div className="buttons">
+            <button className="ghost" disabled={exporting} onClick={() => void exportSources('bibtex')}>
+              BibTeX
+            </button>
+            <button className="ghost" disabled={exporting} onClick={() => void exportSources('csl')}>
+              CSL-JSON
+            </button>
+            <button className="ghost" disabled={exporting} onClick={() => void exportSources('csv')}>
+              CSV
+            </button>
+          </div>
+          {exportError ? (
+            <span className="error" role="alert">
+              {exportError}
+            </span>
+          ) : null}
+        </div>
+      ) : null}
       {data.sources.length ? (
         <div className="source-list">
           {data.sources.map((source) => (
@@ -650,9 +739,17 @@ function ChasePanel({
     setStartedAt(Date.now());
     setNow(Date.now());
     try {
+      const settings = loadSearchSettings();
       const response = await apiPostWithProgress<ChaseResponse, ChaseProgress>(
         '/api/chase',
-        { runId, directions, limit },
+        {
+          runId,
+          directions,
+          limit,
+          mailto: settings.mailto.trim() || undefined,
+          openAlexApiKey: settings.openAlexApiKey || undefined,
+          s2ApiKey: settings.s2ApiKey || undefined,
+        },
         setProgress,
         controller.signal,
       );
@@ -964,6 +1061,23 @@ function SourceCard({
 function EvidenceTab({ runId }: { runId: string }) {
   const [data, setData] = useState<EvidenceResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
+
+  async function exportEvidence(): Promise<void> {
+    setExporting(true);
+    setExportError(null);
+    try {
+      await apiDownload(
+        `/api/export?run=${encodeURIComponent(runId)}&kind=evidence&format=csv`,
+        'winnow-evidence.csv',
+      );
+    } catch (err) {
+      setExportError(errorText(err));
+    } finally {
+      setExporting(false);
+    }
+  }
 
   async function reload(): Promise<void> {
     try {
@@ -1000,10 +1114,22 @@ function EvidenceTab({ runId }: { runId: string }) {
 
   return (
     <div className="evidence-list">
-      <p className="muted">
-        {data.counts.included} included · {data.counts.extracted} extracted ·{' '}
-        {data.counts.complete} complete
-      </p>
+      <div className="export-bar">
+        <p className="muted">
+          {data.counts.included} included · {data.counts.extracted} extracted ·{' '}
+          {data.counts.complete} complete
+        </p>
+        <div className="buttons">
+          <button className="ghost" disabled={exporting} onClick={() => void exportEvidence()}>
+            {exporting ? 'Exporting…' : 'Export CSV'}
+          </button>
+        </div>
+        {exportError ? (
+          <span className="error" role="alert">
+            {exportError}
+          </span>
+        ) : null}
+      </div>
       {data.rows.map((row) => (
         <EvidenceCard
           key={row.source.id}
@@ -1223,6 +1349,8 @@ function DraftsTab({ runId }: { runId: string }) {
   const [support, setSupport] = useState(false);
   const [cslXml, setCslXml] = useState<string | null>(null);
   const [cslName, setCslName] = useState<string | null>(null);
+  const [exportingDocx, setExportingDocx] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
   const [warning, setWarning] = useState<string | null>(null);
   const [generating, setGenerating] = useState(false);
   const [progress, setProgress] = useState<DraftProgress | null>(null);
@@ -1329,6 +1457,21 @@ function DraftsTab({ runId }: { runId: string }) {
 
   function cancelDraft(): void {
     cancelRef.current?.abort();
+  }
+
+  async function downloadDocx(detail: DraftDetail): Promise<void> {
+    setExportingDocx(true);
+    setExportError(null);
+    try {
+      await apiDownload(
+        `/api/export?run=${encodeURIComponent(runId)}&kind=draft&format=docx&draft=${encodeURIComponent(detail.id)}`,
+        `${detail.id}.docx`,
+      );
+    } catch (err) {
+      setExportError(errorText(err));
+    } finally {
+      setExportingDocx(false);
+    }
   }
 
   async function loadCsl(event: ChangeEvent<HTMLInputElement>): Promise<void> {
@@ -1497,6 +1640,19 @@ function DraftsTab({ runId }: { runId: string }) {
                     <button className="ghost" onClick={() => downloadDraft(detail)}>
                       Download .md
                     </button>
+                    <button
+                      className="ghost"
+                      disabled={exportingDocx}
+                      onClick={() => void downloadDocx(detail)}
+                      title="Word document"
+                    >
+                      {exportingDocx ? 'Exporting…' : 'Download .docx'}
+                    </button>
+                    {exportError ? (
+                      <span className="error" role="alert">
+                        {exportError}
+                      </span>
+                    ) : null}
                     {detail.parentId ? (
                       <button className="ghost" onClick={() => void toggleCompare()}>
                         {compare ? 'Hide parent' : 'Compare with parent'}

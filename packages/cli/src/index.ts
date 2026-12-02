@@ -64,6 +64,7 @@ import {
   loadRunSources,
   loadScreeningState,
   loadStanceState,
+  markdownToDocx,
   normaliseStyle,
   openProject,
   parseExtractionValues,
@@ -1758,8 +1759,8 @@ program
   .option('--kind <kind>', 'sources, evidence or draft (default: sources, or draft with --draft)')
   .option('--fields <list>', 'comma-separated evidence fields', DEFAULT_FIELDS.join(','))
   .option('--all', 'include unselected sources')
-  .option('--format <format>', 'format for the selected kind')
-  .option('--out <file>', 'write output to a file')
+  .option('--format <format>', 'format for the selected kind (drafts: markdown, json or docx)')
+  .option('--out <file>', 'write output to a file (required for --format docx)')
   .action(async (projectArg: string | undefined, options: ExportCliOptions) => {
     const kind = parseFormat(
       options.kind ?? (options.draft ? 'draft' : 'sources'),
@@ -1776,8 +1777,11 @@ program
         ? ['table', 'json', 'csv', 'bibtex', 'csl']
         : kind === 'evidence'
           ? ['table', 'json', 'csv']
-          : ['markdown', 'json'];
+          : ['markdown', 'json', 'docx'];
     const format = parseFormat(options.format ?? defaultFormat, allowed);
+    if (format === 'docx' && !options.out) {
+      throw new UsageError('--format docx writes a binary file; pass --out <file.docx>');
+    }
 
     const root = await requireProjectRoot(projectArg);
     const project = await openProject(root);
@@ -1798,6 +1802,14 @@ program
           throw new UsageError(
             `Draft ${row.id} belongs to run ${row.run_id}, not ${options.run}`,
           );
+        }
+
+        if (format === 'docx') {
+          const absolute = path.resolve(options.out!);
+          await mkdir(path.dirname(absolute), { recursive: true });
+          await writeFile(absolute, markdownToDocx(row.markdown));
+          process.exitCode = 0;
+          return;
         }
 
         let output: string;

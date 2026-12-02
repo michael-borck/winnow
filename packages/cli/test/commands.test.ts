@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -329,6 +329,33 @@ describe('CLI project workflows', () => {
     ]);
     expect(draft.code).toBe(0);
     expect(draft.stdout).toContain('#');
+
+    const docxPath = path.join(root, 'exports', 'review.docx');
+    const docx = await runCli([
+      'export',
+      root,
+      '--run',
+      runId,
+      '--kind',
+      'draft',
+      '--format',
+      'docx',
+      '--out',
+      docxPath,
+    ]);
+    expect(docx.code).toBe(0);
+    expect((await readFile(docxPath)).subarray(0, 2).toString('latin1')).toBe('PK');
+
+    const refused = await runCli([
+      'export',
+      root,
+      '--kind',
+      'draft',
+      '--format',
+      'docx',
+    ]);
+    expect(refused.code).not.toBe(0);
+    expect(refused.stderr).toContain('--out');
   });
 
   it('lists held sentences', async () => {

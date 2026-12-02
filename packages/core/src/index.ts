@@ -304,6 +304,8 @@ export {
   formatSourcesExport,
   type StoredSourcesExportOptions,
 } from './export/format.js';
+export { markdownToDocx, type DocxOptions } from './export/docx.js';
+export { zip, crc32, type ZipEntry } from './export/zip.js';
 
 export { normaliseText, normaliseTitle, normaliseDoi } from './text/normalise.js';
 export { sourceIdFor, firstAuthorSurname, stableHash, shortHash } from './text/ids.js';

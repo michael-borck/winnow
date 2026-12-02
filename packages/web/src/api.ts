@@ -275,3 +275,30 @@ export async function apiPostWithProgress<T, P = DraftProgress>(
   }
   throw new Error('The server closed the connection before the request finished');
 }
+
+/**
+ * Fetches an export from the local server and saves it as a file. The server
+ * names the file; `fallbackName` is used if it does not.
+ */
+export async function apiDownload(
+  path: string,
+  fallbackName: string,
+): Promise<void> {
+  const response = await fetch(path, {
+    headers: { 'x-winnow-token': sessionToken },
+  });
+  if (!response.ok) {
+    const data = (await response.json().catch(() => ({}))) as {
+      error?: string;
+    };
+    throw new Error(data.error ?? `Download failed: ${response.status}`);
+  }
+  const disposition = response.headers.get('content-disposition') ?? '';
+  const name = /filename="([^"]+)"/.exec(disposition)?.[1] ?? fallbackName;
+  const url = URL.createObjectURL(await response.blob());
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = name;
+  anchor.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1_000);
+}

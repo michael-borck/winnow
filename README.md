@@ -89,6 +89,8 @@ provider, retry 429 and 5xx responses with backoff, and honour `Retry-After`.
   limits for citation chasing.
 - Keys come from the CLI or environment and are never stored in the database,
   logs or exports.
+- The desktop and web UI take the same three values under **Search → Search
+  provider settings**. They stay in the tab and go only to the local server.
 
 Paid indexes such as Scopus and Web of Science are out of scope: they require
 institutional authentication and licence agreements. Winnow is built around
@@ -112,9 +114,10 @@ Provider keys come from flags or the environment:
 - `SEARCH_FALLBACK_ORDER` changes the order (default `brave,serper,searxng`)
 - `SEARCH_FALLBACK_ENABLED=0` keeps only the first configured provider
 
-The desktop and local web UI have a **Search** tab with the same controls. Keys
-typed there stay in the browser tab and are sent only to the local server for
-that search. The CLI reads environment variables.
+The desktop and local web UI have a **Search** tab with the same controls, plus
+the OpenAlex key, Semantic Scholar key and polite-pool email. Keys typed there
+stay in the browser tab and are sent only to the local server for each request.
+The CLI reads environment variables.
 
 Identical searches are cached for 10 minutes. Web results are `type: website`
 with no DOI, so they stay `not_indexed_expected` and `not_citable` until a
@@ -214,14 +217,21 @@ winnow export . --kind sources --format bibtex --out exports/sources.bib
 winnow export . --kind sources --format json --all --out exports/sources.json
 winnow export . --kind evidence --format csv --out exports/evidence.csv
 winnow export . --kind draft --format markdown --out drafts/review.md
+winnow export . --kind draft --format docx --out drafts/review.docx
 ```
 
 `--kind` is `sources`, `evidence` or `draft`. Source exports default to JSON and
 accept `table`, `json`, `csv`, `bibtex` and `csl`; `--all` includes unselected
 sources. Evidence exports default to CSV and accept `table`, `json` and `csv`.
-Draft exports default to Markdown and accept `markdown` and `json`; `--draft
+Draft exports default to Markdown and accept `markdown`, `json` and `docx`
+(a Word file, so `--out` is required); `--draft
 <id>` implies `--kind draft` and picks a revision, and `--run <id>` picks the
 run.
+
+The desktop app exports without the CLI: **Sources** has BibTeX, CSL-JSON and
+CSV buttons, **Evidence** exports CSV, and **Drafts** downloads Markdown or a
+Word (`.docx`) file. Bibliographies contain only sources that pass the
+citability rule.
 
 ## Diagnostics
 

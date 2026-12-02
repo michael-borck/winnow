@@ -24,6 +24,11 @@ let base = '';
 let token = '';
 let runId = '';
 let emptyRunId = '';
+const openAlexRequests: Array<{
+  path: string;
+  auth: string | undefined;
+  mailto: string | null;
+}> = [];
 
 async function temporaryDirectory(): Promise<string> {
   const directory = await mkdtemp(path.join(os.tmpdir(), 'winnow-server-'));
@@ -74,6 +79,11 @@ function source(id: string, title: string, rank: number): RankedSource {
 function startFakeOpenAlex(): Promise<string> {
   fakeOpenAlex = createServer((req, res) => {
     const url = new URL(req.url ?? '/', 'http://127.0.0.1');
+    openAlexRequests.push({
+      path: url.pathname,
+      auth: req.headers.authorization,
+      mailto: url.searchParams.get('mailto'),
+    });
     res.setHeader('content-type', 'application/json');
     if (url.pathname === '/works/doi:10.1/a') {
       res.end(
@@ -717,5 +727,107 @@ describe('citation searching and attestation', () => {
     const final = (await sources(chaseRun.id)).sources.find((item) => item.id === report.id)!;
     expect(final.citability).toBe('not_citable');
     expect(final.attestation).toBeNull();
+  });
+});
+
+describe('exports', () => {
+  const auth = () => ({ 'x-winnow-token': token });
+
+  it('requires a token', async () => {
+    const response = await fetch(`${base}/api/export?run=${runId}&kind=sources`);
+    expect(response.status).toBe(403);
+  });
+
+  it('exports sources as BibTeX and CSL-JSON', async () => {
+    const bib = await fetch(
+      `${base}/api/export?run=${runId}&kind=sources&format=bibtex`,
+      { headers: auth() },
+    );
+    expect(bib.status).toBe(200);
+    expect(bib.headers.get('content-disposition')).toBe(
+      `attachment; filename="winnow-sources-${runId}.bib"`,
+    );
+    expect(await bib.text()).toContain('@article{');
+
+    const csl = await fetch(
+      `${base}/api/export?run=${runId}&kind=sources&format=csl`,
+      { headers: auth() },
+    );
+    expect(csl.status).toBe(200);
+    expect(csl.headers.get('content-type')).toContain('application/json');
+    const records = (await csl.json()) as Array<{ DOI?: string }>;
+    expect(records.some((record) => record.DOI === '10.1/a')).toBe(true);
+  });
+
+  it('exports evidence as CSV and rejects a wrong format', async () => {
+    const csv = await fetch(
+      `${base}/api/export?run=${runId}&kind=evidence&format=csv`,
+      { headers: auth() },
+    );
+    expect(csv.status).toBe(200);
+    expect(csv.headers.get('content-type')).toContain('text/csv');
+    expect(await csv.text()).toContain('Retrieval improves accuracy.');
+
+    const rejected = await fetch(
+      `${base}/api/export?run=${runId}&kind=sources&format=docx`,
+      { headers: auth() },
+    );
+    expect(rejected.status).toBe(400);
+  });
+
+  it('exports a draft as a Word document', async () => {
+    const review = await fetch(`${base}/api/review`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-winnow-token': token,
+        origin: base,
+      },
+      body: JSON.stringify({ runId, writer: 'template' }),
+    });
+    const { draftId } = (await review.json()) as { draftId: string };
+
+    const docx = await fetch(
+      `${base}/api/export?run=${runId}&kind=draft&format=docx&draft=${draftId}`,
+      { headers: auth() },
+    );
+    expect(docx.status).toBe(200);
+    expect(docx.headers.get('content-type')).toContain('wordprocessingml');
+    expect(docx.headers.get('content-disposition')).toContain('.docx');
+    const bytes = Buffer.from(await docx.arrayBuffer());
+    expect(bytes.subarray(0, 2).toString('latin1')).toBe('PK');
+    expect(bytes.includes(Buffer.from('word/document.xml'))).toBe(true);
+  });
+
+  it('passes keys and the polite-pool email from the UI to citation searching', async () => {
+    const before = openAlexRequests.length;
+    const response = await fetch(`${base}/api/chase`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'x-winnow-token': token,
+      },
+      body: JSON.stringify({
+        runId,
+        directions: ['backward'],
+        limit: 5,
+        mailto: 'ada@example.org',
+        openAlexApiKey: 'oa-ui-key',
+        s2ApiKey: 's2-ui-key',
+      }),
+    });
+    expect(response.status).toBe(200);
+    const requests = openAlexRequests.slice(before);
+    expect(
+      requests.some(
+        (request) =>
+          request.auth === 'Bearer oa-ui-key' &&
+          request.mailto === 'ada@example.org',
+      ),
+    ).toBe(true);
+    const state = await (
+      await fetch(`${base}/api/state`, { headers: auth() })
+    ).json();
+    expect(JSON.stringify(state)).not.toContain('oa-ui-key');
   });
 });

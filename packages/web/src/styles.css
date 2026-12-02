@@ -356,6 +356,14 @@ input {
     font-weight: 600;
   }
 
+  .search-settings h4 {
+    margin: 6px 0 -2px;
+    font-size: 0.8rem;
+    color: var(--gold-2);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
   .about {
     max-width: 78ch;
     padding-top: 20px;
@@ -568,6 +576,23 @@ blockquote {
 
 .small {
   font-size: 0.8rem;
+}
+
+.export-bar {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 10px 16px;
+  margin: 0 0 14px;
+}
+
+.export-bar p {
+  margin: 0;
 }
 
 .warning {

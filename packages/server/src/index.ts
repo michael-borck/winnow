@@ -59,6 +59,23 @@ import {
   type ScreeningReasonCode,
   type ScreeningRelevance,
 } from '@michaelborck/winnow-core';
+import {
+  citability,
+  formatBibtex,
+  formatCsl,
+  formatCsv,
+  formatDraftJson,
+  formatEvidenceCsv,
+  formatEvidenceJson,
+  formatEvidenceTable,
+  formatSourcesExport,
+  loadRunSources,
+  markdownToDocx,
+  runSourceCounts,
+  type RankedSource,
+  type RunRow,
+  type SearchResult,
+} from '@michaelborck/winnow-core';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const port = Number(process.env.WINNOW_PORT ?? 4317);
@@ -172,6 +189,7 @@ interface SearchBody {
   greyLiterature?: boolean;
   checkLinks?: boolean;
   mailto?: string;
+  openAlexApiKey?: string;
   braveApiKey?: string;
   serperApiKey?: string;
   searxngUrl?: string;
@@ -244,6 +262,10 @@ app.post('/api/search', async (req, res) => {
     ? body.types.filter((type): type is string => typeof type === 'string')
     : undefined;
   const mailto = body.mailto?.trim() || process.env.WINNOW_MAILTO;
+  // Keys typed in the UI override the environment for this request only.
+  // They are passed to the providers and never stored, logged or returned.
+  const openAlexApiKey =
+    body.openAlexApiKey?.trim() || process.env.OPENALEX_API_KEY || undefined;
   const webConfigured = Boolean(braveApiKey || serperApiKey || searxngUrl);
 
   try {
@@ -256,7 +278,7 @@ app.post('/api/search', async (req, res) => {
       openAccessOnly: body.openAccessOnly === true,
       providers,
       mailto,
-      openAlexApiKey: process.env.OPENALEX_API_KEY,
+      openAlexApiKey,
       checkLinks: body.checkLinks === true,
       braveApiKey,
       serperApiKey,
@@ -282,7 +304,7 @@ app.post('/api/search', async (req, res) => {
         searchFallbackOrder: searchFallbackOrder ?? null,
         checkLinks: body.checkLinks === true,
         mailto: mailto ?? null,
-        openAlexKeyConfigured: Boolean(process.env.OPENALEX_API_KEY),
+        openAlexKeyConfigured: Boolean(openAlexApiKey),
       },
     });
 
@@ -460,6 +482,178 @@ function attestationFields(sourceId: string) {
   };
 }
 
+const EXPORT_FORMATS = {
+  sources: ['table', 'json', 'csv', 'bibtex', 'csl'],
+  evidence: ['table', 'json', 'csv'],
+  draft: ['markdown', 'json', 'docx'],
+} as const;
+type ExportKind = keyof typeof EXPORT_FORMATS;
+const EXPORT_DEFAULT_FORMAT: Record<ExportKind, string> = {
+  sources: 'bibtex',
+  evidence: 'csv',
+  draft: 'markdown',
+};
+const EXPORT_EXTENSION: Record<string, string> = {
+  table: 'txt',
+  json: 'json',
+  csv: 'csv',
+  bibtex: 'bib',
+  csl: 'json',
+  markdown: 'md',
+  docx: 'docx',
+};
+const DOCX_TYPE =
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+
+function sendDownload(
+  res: Response,
+  content: Buffer | string,
+  filename: string,
+  contentType: string,
+): void {
+  res.setHeader('Content-Type', contentType);
+  res.setHeader(
+    'Content-Disposition',
+    `attachment; filename="${filename}"`,
+  );
+  res.send(content);
+}
+
+function textContentType(kind: ExportKind, format: string): string {
+  if (format === 'json' || format === 'csl') return 'application/json; charset=utf-8';
+  if (format === 'csv') return 'text/csv; charset=utf-8';
+  if (format === 'markdown') return 'text/markdown; charset=utf-8';
+  return 'text/plain; charset=utf-8';
+}
+
+function runFailures(run: RunRow): SearchResult['failures'] {
+  try {
+    const health = JSON.parse(run.component_health_json) as {
+      failures?: unknown;
+    };
+    return Array.isArray(health.failures)
+      ? (health.failures as SearchResult['failures'])
+      : [];
+  } catch {
+    return [];
+  }
+}
+
+// Exports stored data as a file download for the desktop and web UI. It uses
+// the same formatters as `winnow export` and never re-runs the pipeline.
+app.get('/api/export', (req, res) => {
+  const kind = (typeof req.query.kind === 'string'
+    ? req.query.kind
+    : 'sources') as ExportKind;
+  if (!Object.hasOwn(EXPORT_FORMATS, kind)) {
+    res.status(400).json({ error: 'kind must be sources, evidence or draft' });
+    return;
+  }
+  const format =
+    typeof req.query.format === 'string'
+      ? req.query.format
+      : EXPORT_DEFAULT_FORMAT[kind];
+  const allowed = EXPORT_FORMATS[kind] as readonly string[];
+  if (!allowed.includes(format)) {
+    res
+      .status(400)
+      .json({ error: `format must be one of ${allowed.join(', ')}` });
+    return;
+  }
+  const run = runFromQuery(req);
+  if (!run) {
+    res.status(404).json({ error: 'No completed run found' });
+    return;
+  }
+  const extension = EXPORT_EXTENSION[format] ?? 'txt';
+
+  try {
+    if (kind === 'draft') {
+      const draftId =
+        typeof req.query.draft === 'string' ? req.query.draft : undefined;
+      const row = draftId
+        ? getDraft(project.db, draftId)
+        : getLatestDraft(project.db, run.id);
+      if (!row) {
+        res.status(404).json({ error: 'No draft found' });
+        return;
+      }
+      if (row.run_id && row.run_id !== run.id && draftId) {
+        res.status(409).json({ error: 'Draft belongs to a different run' });
+        return;
+      }
+      const filename = `winnow-draft-${row.id}.${extension}`;
+      if (format === 'docx') {
+        sendDownload(
+          res,
+          Buffer.from(markdownToDocx(row.markdown)),
+          filename,
+          DOCX_TYPE,
+        );
+        return;
+      }
+      const content =
+        format === 'json'
+          ? formatDraftJson(JSON.parse(row.structured_json) as Parameters<typeof formatDraftJson>[0])
+          : row.markdown;
+      sendDownload(res, content, filename, textContentType(kind, format));
+      return;
+    }
+
+    if (kind === 'sources') {
+      const stored = loadRunSources(project.db, run.id);
+      const ranked: RankedSource[] = stored.map((item) => ({
+        ...item,
+        citability: citability(item.verification),
+      }));
+      const scoped =
+        req.query.all === '1'
+          ? ranked
+          : ranked.filter((item) => item.selected);
+      const counts = runSourceCounts(project.db, run.id);
+      const content = formatSourcesExport(
+        format as 'table' | 'json' | 'csv' | 'bibtex' | 'csl',
+        {
+          runId: run.id,
+          query: run.query,
+          startedAt: run.started_at,
+          finishedAt: run.finished_at,
+          identified: counts.identified,
+          deduplicated: counts.deduplicated,
+          failures: runFailures(run),
+          ranked,
+          selected: scoped,
+        },
+      );
+      sendDownload(
+        res,
+        content,
+        `winnow-sources-${run.id}.${extension}`,
+        textContentType(kind, format),
+      );
+      return;
+    }
+
+    const summary = loadExtractionState(project.db, run.id, DEFAULT_FIELDS);
+    const content =
+      format === 'json'
+        ? formatEvidenceJson(summary)
+        : format === 'csv'
+          ? formatEvidenceCsv(summary)
+          : formatEvidenceTable(summary);
+    sendDownload(
+      res,
+      content,
+      `winnow-evidence-${run.id}.${extension}`,
+      textContentType(kind, format),
+    );
+  } catch (error) {
+    res.status(500).json({
+      error: error instanceof Error ? error.message : String(error),
+    });
+  }
+});
+
 app.post('/api/attest', (req, res) => {
   const body = req.body as {
     runId?: string;
@@ -513,6 +707,8 @@ app.post('/api/chase', async (req, res) => {
     perSeed?: unknown;
     carry?: boolean;
     mailto?: string;
+    openAlexApiKey?: string;
+    s2ApiKey?: string;
   };
   const baseRun = body.runId ? getRun(project.db, body.runId) : null;
   if (!baseRun) {
@@ -538,8 +734,10 @@ app.post('/api/chase', async (req, res) => {
   const limit = Math.min(Math.max(Math.trunc(Number(body.limit ?? 50)) || 50, 1), 200);
   const perSeed = Math.min(Math.max(Math.trunc(Number(body.perSeed ?? 50)) || 50, 1), 200);
   const mailto = body.mailto?.trim() || process.env.WINNOW_MAILTO;
-  const openAlexKey = process.env.OPENALEX_API_KEY;
-  const s2Key = process.env.SEMANTIC_SCHOLAR_API_KEY;
+  const openAlexKey =
+    body.openAlexApiKey?.trim() || process.env.OPENALEX_API_KEY || undefined;
+  const s2Key =
+    body.s2ApiKey?.trim() || process.env.SEMANTIC_SCHOLAR_API_KEY || undefined;
 
   // A chase paces requests at about one a second, so it takes a minute or
   // more. A client that accepts NDJSON gets progress events and the result as
