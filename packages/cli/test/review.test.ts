@@ -229,4 +229,20 @@ describe('review with a brief', () => {
     expect(fromIncluded.code).toBe(2);
     expect(fromIncluded.stderr).toContain('needs a run');
   });
+
+  it('attests only sources the indexes cannot check, and needs a note', async () => {
+    const root = await seededProject();
+
+    const noSource = await runCli(['attest', root]);
+    expect(noSource.code).toBe(2);
+    expect(noSource.stderr).toContain('--list');
+
+    const noNote = await runCli(['attest', root, '--source', 'doi:10.1/a']);
+    expect(noNote.code).toBe(2);
+    expect(noNote.stderr).toContain('--note');
+
+    const verified = await runCli(['attest', root, '--source', 'doi:10.1/a', '--note', 'Read it']);
+    expect(verified.code).toBe(2);
+    expect(verified.stderr).toContain('already verified');
+  });
 });

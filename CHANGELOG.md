@@ -17,6 +17,17 @@ Changelog, and the project uses semantic versioning.
   count. A Cancel button stops the model request.
 - `POST /api/review` streams NDJSON progress events when the client accepts
   `application/x-ndjson`; other clients get the same JSON reply as before.
+- Citation searching in the desktop and web UI. The Sources tab has a panel
+  that chases backward, forward or both from the run's included sources, with
+  progress per seed and a Cancel button, and opens the new run. Source cards
+  in a chase run show how each source was found. `POST /api/chase` streams
+  the same progress as NDJSON.
+- `winnow attest`: a reviewer vouches for a source the indexes cannot check
+  (a web page, report or paper without a DOI), with a required note saying
+  what they checked and optional pasted text that evidence quotes are checked
+  against. The source becomes `citable_attested` and drafts mark it
+  `[attested]`. Attestations and withdrawals are append-only and audited. The
+  Sources tab has the same control, and `POST /api/attest` serves it.
 
 ### Fixed
 
@@ -31,6 +42,8 @@ Changelog, and the project uses semantic versioning.
   as evidence. Small models used these labels for claims, which then passed
   without a quote check and rendered without a citation.
 - A sentence that repeats an earlier one word for word is dropped (check 8).
+- `winnow replay` and `winnow rerun` now say that chase runs are not supported
+  yet, instead of replaying a chase run as if it were a keyword search.
 
 ## [1.2.1] - 2026-12-02
 

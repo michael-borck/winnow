@@ -420,6 +420,21 @@ export function migrate(db: DatabaseSync): void {
       payload_json TEXT NOT NULL
     );
 
+    CREATE TABLE IF NOT EXISTS attestations (
+      id TEXT PRIMARY KEY,
+      source_id TEXT NOT NULL,
+      action TEXT NOT NULL CHECK (action IN ('attest', 'withdraw')),
+      reviewer TEXT NOT NULL,
+      note TEXT NOT NULL,
+      text TEXT,
+      run_id TEXT,
+      at TEXT NOT NULL,
+      FOREIGN KEY (source_id) REFERENCES sources(id) ON DELETE CASCADE
+    );
+
+    CREATE INDEX IF NOT EXISTS idx_attestations_source
+      ON attestations(source_id, at);
+
     CREATE TABLE IF NOT EXISTS model_artifacts (
       name TEXT PRIMARY KEY,
       digest TEXT,
@@ -824,7 +839,133 @@ export function getPayloads(db: DatabaseSync, runId: string): PayloadRow[] {
     .all(runId) as unknown as PayloadRow[];
 }
 
-export function loadRunSources(db: DatabaseSync, runId: string): StoredSource[] {
+export interface AttestationRow {
+  id: string;
+  source_id: string;
+  action: 'attest' | 'withdraw';
+  reviewer: string;
+  note: string;
+  text: string | null;
+  run_id: string | null;
+  at: string;
+}
+
+/** Append an attestation or a withdrawal. The latest row per source wins. */
+export function recordAttestation(
+  db: DatabaseSync,
+  input: {
+    sourceId: string;
+    action: 'attest' | 'withdraw';
+    reviewer: string;
+    note: string;
+    text?: string;
+    runId?: string;
+    at?: string;
+  },
+): string {
+  const id = randomUUID();
+  db.prepare(
+    `INSERT INTO attestations (id, source_id, action, reviewer, note, text, run_id, at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+  ).run(
+    id,
+    input.sourceId,
+    input.action,
+    input.reviewer,
+    input.note,
+    input.text ?? null,
+    input.runId ?? null,
+    input.at ?? new Date().toISOString(),
+  );
+  return id;
+}
+
+/** The current attestation for a source, or null if none or withdrawn. */
+export function getAttestation(
+  db: DatabaseSync,
+  sourceId: string,
+): AttestationRow | null {
+  const row = db
+    .prepare(
+      'SELECT * FROM attestations WHERE source_id = ? ORDER BY at DESC, rowid DESC LIMIT 1',
+    )
+    .get(sourceId) as AttestationRow | undefined;
+  return row && row.action === 'attest' ? row : null;
+}
+
+/** The verification axes as the providers left them, without attestation. */
+export function getStoredVerification(
+  db: DatabaseSync,
+  sourceId: string,
+): VerificationRecord | null {
+  const row = db
+    .prepare('SELECT * FROM verifications WHERE source_id = ?')
+    .get(sourceId) as
+    | {
+        identity: VerificationRecord['identity'];
+        match_category: VerificationRecord['matchCategory'];
+        integrity_json: string;
+        link_status: LinkStatus;
+        completeness_json: string;
+        confidence: number;
+        provider: string;
+        checked_at: string;
+        evidence_json: string;
+      }
+    | undefined;
+  if (!row) return null;
+  return {
+    identity: row.identity,
+    matchCategory: row.match_category,
+    integrity: JSON.parse(row.integrity_json) as IntegrityNotice[],
+    linkStatus: row.link_status,
+    completeness: JSON.parse(row.completeness_json) as VerificationRecord['completeness'],
+    confidence: row.confidence,
+    provider: row.provider,
+    checkedAt: row.checked_at,
+    evidence: JSON.parse(row.evidence_json) as Record<string, unknown>,
+  };
+}
+
+/**
+ * Apply a reviewer's attestation: identity becomes user_attested, which
+ * citability() turns into citable_attested, and any text the reviewer pasted
+ * joins the stored abstract so quotes from it can be checked.
+ */
+export function applyAttestation(
+  source: AcademicSource,
+  verification: VerificationRecord,
+  attestation: AttestationRow,
+): { source: AcademicSource; verification: VerificationRecord } {
+  const text = attestation.text?.trim();
+  return {
+    source: text
+      ? { ...source, abstract: source.abstract ? `${source.abstract}\n\n${text}` : text }
+      : source,
+    verification: {
+      ...verification,
+      identity: 'user_attested',
+      completeness: { status: 'complete' },
+      checkedAt: attestation.at,
+      evidence: {
+        ...verification.evidence,
+        attestation: {
+          reviewer: attestation.reviewer,
+          note: attestation.note,
+          at: attestation.at,
+          stored: { identity: verification.identity },
+        },
+      },
+    },
+  };
+}
+
+export function loadRunSources(
+  db: DatabaseSync,
+  runId: string,
+  options: { attestations?: boolean } = {},
+): StoredSource[] {
+  const useAttestations = options.attestations !== false;
   const rows = db
     .prepare('SELECT * FROM run_sources WHERE run_id = ? ORDER BY rank ASC, provider ASC')
     .all(runId) as Array<{
@@ -937,9 +1078,14 @@ export function loadRunSources(db: DatabaseSync, runId: string): StoredSource[] 
         evidence: JSON.parse(verificationRow.evidence_json) as Record<string, unknown>,
       };
 
+      const attestation = useAttestations ? getAttestation(db, row.source_id) : null;
+      const applied = attestation
+        ? applyAttestation(source, verification, attestation)
+        : { source, verification };
+
       item = {
-        source,
-        verification,
+        source: applied.source,
+        verification: applied.verification,
         rrfScore: row.rrf_score,
         rank: row.rank,
         selected: row.selected === 1,

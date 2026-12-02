@@ -32,7 +32,24 @@ export {
   type ChaseOptions,
   type ChaseResult,
   type ChaseSeedReport,
+  type ChaseProgress,
+  ChaseCancelled,
 } from './pipeline/chase.js';
+export {
+  includedSources,
+  saveChaseRun,
+  chaseRunInfo,
+  type ChaseRunInfo,
+  type SaveChaseRunInput,
+  type SavedChaseRun,
+} from './project/chaseRun.js';
+export {
+  attestable,
+  attestSource,
+  withdrawAttestation,
+  AttestationError,
+  type AttestInput,
+} from './project/attest.js';
 
 export {
   loadScreeningState,
@@ -205,6 +222,11 @@ export {
   getLatestRun,
   getPayloads,
   loadRunSources,
+  recordAttestation,
+  getAttestation,
+  getStoredVerification,
+  applyAttestation,
+  type AttestationRow,
   readPayload,
   recordModelArtifact,
   getModelArtifact,

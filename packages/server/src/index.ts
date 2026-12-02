@@ -35,6 +35,19 @@ import {
   snapshotForRankedSources,
   type RetrievalPayload,
   type ModelProgress,
+  runChase,
+  saveChaseRun,
+  includedSources,
+  chaseRunInfo,
+  ChaseCancelled,
+  type ChaseDirection,
+  type ChaseProgress,
+  attestable,
+  attestSource,
+  withdrawAttestation,
+  AttestationError,
+  getAttestation,
+  getStoredVerification,
   recordExtractionValue,
   recordScreeningDecision,
   registerCslStyle,
@@ -377,9 +390,27 @@ app.get('/api/sources', (req, res) => {
     return;
   }
   const screening = loadScreeningState(project.db, run.id);
+  const chase = chaseRunInfo(run);
+  const included = screening.sources.filter((item) => item.decision === 'include');
   res.json({
     run: runSummary(run),
     counts: screening.counts,
+    chase: chase
+      ? {
+          directions: chase.directions,
+          baseRun: chase.baseRun,
+          carried: chase.carried,
+          seeds: chase.seeds.map((seed) => ({
+            doi: seed.doi,
+            label: seed.label,
+            title: seed.title ?? null,
+            backward: seed.backward ?? null,
+            forward: seed.forward ?? null,
+            failures: seed.failures,
+          })),
+        }
+      : null,
+    seedable: included.filter((item) => item.source.doi).length,
     sources: screening.sources.map((item) => ({
       id: item.source.id,
       title: item.source.title,
@@ -407,8 +438,188 @@ app.get('/api/sources', (req, res) => {
           ? 'web'
           : item.source.sourceProvider ?? null,
       type: item.source.type ?? null,
+      foundVia: chase?.foundVia.get(item.source.id) ?? null,
+      ...attestationFields(item.source.id),
     })),
   });
+});
+
+function attestationFields(sourceId: string) {
+  const stored = getStoredVerification(project.db, sourceId);
+  const current = getAttestation(project.db, sourceId);
+  return {
+    attestable: stored ? attestable(stored).ok : false,
+    attestation: current
+      ? {
+          reviewer: current.reviewer,
+          note: current.note,
+          at: current.at,
+          hasText: Boolean(current.text?.trim()),
+        }
+      : null,
+  };
+}
+
+app.post('/api/attest', (req, res) => {
+  const body = req.body as {
+    runId?: string;
+    sourceId?: string;
+    note?: string;
+    text?: string;
+    reviewer?: string;
+    withdraw?: boolean;
+  };
+  if (!body.sourceId) {
+    res.status(400).json({ error: 'sourceId is required' });
+    return;
+  }
+  if (typeof body.text === 'string' && body.text.length > 200_000) {
+    res.status(400).json({ error: 'Pasted text is too long (200,000 characters at most)' });
+    return;
+  }
+  const reviewer = body.reviewer?.trim() || 'web';
+  try {
+    if (body.withdraw === true) {
+      withdrawAttestation(project.db, {
+        sourceId: body.sourceId,
+        reviewer,
+        note: body.note,
+        runId: body.runId,
+      });
+    } else {
+      attestSource(project.db, {
+        sourceId: body.sourceId,
+        reviewer,
+        note: body.note ?? '',
+        text: body.text,
+        runId: body.runId,
+      });
+    }
+    res.json({ ok: true, ...attestationFields(body.sourceId) });
+  } catch (error) {
+    if (error instanceof AttestationError) {
+      res.status(400).json({ error: error.message });
+      return;
+    }
+    res.status(500).json({ error: error instanceof Error ? error.message : String(error) });
+  }
+});
+
+app.post('/api/chase', async (req, res) => {
+  const body = req.body as {
+    runId?: string;
+    directions?: unknown;
+    limit?: unknown;
+    perSeed?: unknown;
+    carry?: boolean;
+    mailto?: string;
+  };
+  const baseRun = body.runId ? getRun(project.db, body.runId) : null;
+  if (!baseRun) {
+    res.status(404).json({ error: 'Run not found' });
+    return;
+  }
+  const included = includedSources(project.db, baseRun.id);
+  const seeds = included
+    .map((item) => item.source.doi)
+    .filter((doi): doi is string => Boolean(doi));
+  if (!seeds.length) {
+    res.status(409).json({
+      error: 'This run has no included sources with a DOI. Include some sources first; they are the seeds.',
+    });
+    return;
+  }
+  const requested = Array.isArray(body.directions)
+    ? body.directions.filter(
+        (item): item is ChaseDirection => item === 'backward' || item === 'forward',
+      )
+    : [];
+  const directions: ChaseDirection[] = requested.length ? [...new Set(requested)] : ['backward', 'forward'];
+  const limit = Math.min(Math.max(Math.trunc(Number(body.limit ?? 50)) || 50, 1), 200);
+  const perSeed = Math.min(Math.max(Math.trunc(Number(body.perSeed ?? 50)) || 50, 1), 200);
+  const mailto = body.mailto?.trim() || process.env.WINNOW_MAILTO;
+  const openAlexKey = process.env.OPENALEX_API_KEY;
+  const s2Key = process.env.SEMANTIC_SCHOLAR_API_KEY;
+
+  // A chase paces requests at about one a second, so it takes a minute or
+  // more. A client that accepts NDJSON gets progress events and the result as
+  // the last line; closing the connection cancels the chase.
+  const streaming = (req.get('accept') ?? '').includes('application/x-ndjson');
+  const cancel = new AbortController();
+  res.on('close', () => {
+    if (!res.writableFinished) cancel.abort();
+  });
+  const startedAt = Date.now();
+  const event = (data: Record<string, unknown>) => {
+    if (!streaming || res.writableEnded) return;
+    if (!res.headersSent) {
+      res.status(200);
+      res.setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-store');
+      res.flushHeaders();
+    }
+    res.write(`${JSON.stringify(data)}\n`);
+  };
+  const reply = (status: number, data: Record<string, unknown>) => {
+    if (res.writableEnded) return;
+    if (streaming && res.headersSent) {
+      event(status >= 400 ? { type: 'error', status, ...data } : { type: 'done', ...data });
+      res.end();
+      return;
+    }
+    res.status(status).json(data);
+  };
+
+  event({
+    type: 'progress',
+    stage: 'start',
+    seeds: seeds.length,
+    directions,
+    elapsedMs: 0,
+  });
+  try {
+    const result = await runChase(seeds, {
+      directions,
+      limit,
+      perSeed,
+      mailto,
+      openAlexApiKey: openAlexKey,
+      s2ApiKey: s2Key,
+      carry: body.carry === false ? [] : included,
+      openAlexBaseUrl: process.env.WINNOW_OPENALEX_BASE_URL,
+      s2BaseUrl: process.env.WINNOW_S2_BASE_URL,
+      signal: cancel.signal,
+      onProgress: (update: ChaseProgress) =>
+        event({ type: 'progress', ...update, elapsedMs: Date.now() - startedAt }),
+    });
+    if (cancel.signal.aborted) return;
+    const saved = await saveChaseRun(project, result, {
+      directions,
+      baseRunId: baseRun.id,
+      limit,
+      perSeed,
+      mailto,
+      openAlexKeyConfigured: Boolean(openAlexKey),
+      s2KeyConfigured: Boolean(s2Key),
+    });
+    reply(200, {
+      runId: saved.runId,
+      kept: saved.kept,
+      carried: result.carried,
+      notKept: result.notKept,
+      seeds: result.seeds.map((seed) => ({
+        label: seed.label,
+        backward: seed.backward ?? null,
+        forward: seed.forward ?? null,
+        failures: seed.failures,
+      })),
+      failures: [...result.failures, ...saved.payloadFailures],
+      elapsedMs: Date.now() - startedAt,
+    });
+  } catch (error) {
+    if (error instanceof ChaseCancelled) return;
+    reply(500, { error: error instanceof Error ? error.message : 'chase failed' });
+  }
 });
 
 app.post('/api/screen', (req, res) => {

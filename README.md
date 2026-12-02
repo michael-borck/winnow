@@ -12,7 +12,7 @@ into a grounded review draft with a citation on every claim.
 The name is the job: separate the grain from the chaff, and show your working.
 
 **Status:** v1.2.1. The CLI implements `init`, `brief`, `search`, `screen`,
-`extract`, `export`, `stance`, `review`, `argue`, `counter`, `chase`, `queue`, `verify`,
+`extract`, `export`, `stance`, `review`, `argue`, `counter`, `chase`, `attest`, `queue`, `verify`,
 `replay`, `rerun` and `doctor`; template or local-model writers, support triage,
 citeproc styles, citation chasing, custom CSL files, full payload replay, a
 local web UI with a Search tab, optional grey-literature web search, and a
@@ -117,8 +117,8 @@ typed there stay in the browser tab and are sent only to the local server for
 that search. The CLI reads environment variables.
 
 Identical searches are cached for 10 minutes. Web results are `type: website`
-with no DOI, so they stay `not_indexed_expected` and `not_citable` until
-attested. They are useful for discovery and screening, not for citation.
+with no DOI, so they stay `not_indexed_expected` and `not_citable` until a
+reviewer attests them (see [Attesting sources](#attesting-sources)).
 `winnow doctor` reports `provider:web` and the hosts Winnow may contact.
 
 Brave and Serper are paid services with free allowances. Brave currently gives
@@ -408,9 +408,43 @@ winnow chase . --from-included --format csv --out exports/chase.csv
   cites Kühl et al. (2022)"), shown below the table and as a `found_via`
   column in CSV. The run's config keeps the seeds and links.
 - Winnow does not download papers. Each source has its DOI link.
+- In the desktop app, the Sources tab has a **Citation searching** panel for
+  the selected run: choose backward, forward or both and how many new sources
+  to keep. It shows progress per seed and can be cancelled. The new run opens
+  from the panel, and each source card shows how it was found.
+- `replay` and `rerun` do not support chase runs yet. The raw responses are
+  stored; run the chase again to compare.
 
 `counter --of` is different: it samples citing papers whose citation context
 reads as critical, for counter-evidence.
+
+## Attesting sources
+
+Winnow cites only sources it can check against a DOI record. Reports, theses,
+conference papers and web pages without a DOI stay `not_citable`. A reviewer
+who has read such a source can vouch for it:
+
+```bash
+winnow attest . --list                  # sources that need attestation
+winnow attest . --source src:611c6b7c4eac4f6a \
+  --note "Read the paper in the AIS eLibrary" --text-file notes/report.txt
+winnow attest . --source src:611c6b7c4eac4f6a --withdraw
+```
+
+- An attested source is `citable_attested`, and drafts mark it `[attested]`.
+- `--note` is required: it says what you checked. The note, reviewer and time
+  are kept in an append-only table and the audit log.
+- `--text-file` stores the text you read (a summary, or the passages you will
+  quote). Evidence quotes are checked against it as well as the abstract or
+  search snippet.
+- Attestation is only for sources the indexes cannot check. It cannot
+  override a DOI that does not resolve, conflicting metadata or an unfinished
+  check.
+- `replay` and `rerun` compare provider records only, so an attestation never
+  shows up as drift.
+
+In the desktop app, a source that can be attested has a **Vouch for this
+source** section on its card.
 
 ## Stance and argument
 
@@ -490,6 +524,9 @@ winnow counter . --of 10.1038/s41586-020-2649-2 \
   included sources, through OpenAlex with a Semantic Scholar fallback, saved as
   a run that carries the included sources and records how each new one was
   found.
+- `winnow attest` — a reviewer vouches for a source without a DOI record, with
+  a required note and optional pasted text for quote checks; the source
+  becomes `citable_attested`. Withdrawals are recorded too.
 - `winnow queue` — lists held sentences and restores or accepts them, creating a
   new draft revision with a recorded reviewer and rationale.
 - `winnow verify` — a DOI or every DOI in a text file, with identity, match
@@ -514,7 +551,8 @@ winnow counter . --of 10.1038/s41586-020-2649-2 \
   About at `127.0.0.1:4317`, with a session token for writes. Evidence values
   can be edited, and drafts can be copied or downloaded. The Drafts tab can
   generate a template or model review, run support triage, use a named or custom
-  CSL, and compare a revision with its parent.
+  CSL, and compare a revision with its parent. The Sources tab runs citation
+  searching from the run's included sources and attests sources without a DOI.
 - **Desktop shell** — Electron window around the local UI; starts the server on
   a free port and stops it on quit.
 - Unit and integration tests across briefs, screening, extraction, stance,

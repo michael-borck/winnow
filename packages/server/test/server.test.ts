@@ -19,6 +19,7 @@ const serverPath = fileURLToPath(new URL('../dist/index.js', import.meta.url));
 const temporaryDirectories: string[] = [];
 
 let child: ChildProcess | undefined;
+let fakeOpenAlex: ReturnType<typeof createServer> | undefined;
 let base = '';
 let token = '';
 let runId = '';
@@ -68,7 +69,54 @@ function source(id: string, title: string, rank: number): RankedSource {
   };
 }
 
-function startServer(projectRoot: string): Promise<number> {
+// Stands in for OpenAlex during citation searching: seed 10.1/a cites one
+// report with no DOI, which the chase keeps and a reviewer can attest.
+function startFakeOpenAlex(): Promise<string> {
+  fakeOpenAlex = createServer((req, res) => {
+    const url = new URL(req.url ?? '/', 'http://127.0.0.1');
+    res.setHeader('content-type', 'application/json');
+    if (url.pathname === '/works/doi:10.1/a') {
+      res.end(
+        JSON.stringify({
+          id: 'https://openalex.org/WA',
+          doi: 'https://doi.org/10.1/a',
+          display_name: 'A study of retrieval',
+          publication_year: 2024,
+          authorships: [{ author: { display_name: 'Ada Lovelace' } }],
+          referenced_works: ['https://openalex.org/W1'],
+          cited_by_count: 0,
+        }),
+      );
+      return;
+    }
+    if (url.searchParams.get('filter') === 'openalex:W1') {
+      res.end(
+        JSON.stringify({
+          results: [
+            {
+              id: 'https://openalex.org/W1',
+              display_name: 'A grey report on retrieval',
+              publication_year: 2019,
+              authorships: [{ author: { display_name: 'Grace Hopper' } }],
+              primary_location: { landing_page_url: 'https://agency.example/report' },
+              cited_by_count: 3,
+            },
+          ],
+        }),
+      );
+      return;
+    }
+    res.statusCode = 404;
+    res.end('{}');
+  });
+  return new Promise((resolve) =>
+    fakeOpenAlex!.listen(0, '127.0.0.1', () =>
+      resolve(`http://127.0.0.1:${(fakeOpenAlex!.address() as AddressInfo).port}`),
+    ),
+  );
+}
+
+function startServer(projectRoot: string, openAlexBase: string): Promise<number> {
   const processHandle = spawn(
     process.execPath,
     [serverPath, `--project=${projectRoot}`],
@@ -77,6 +125,8 @@ function startServer(projectRoot: string): Promise<number> {
         ...process.env,
         WINNOW_PORT: '0',
         WINNOW_READY_JSON: '1',
+        WINNOW_OPENALEX_BASE_URL: openAlexBase,
+        WINNOW_S2_BASE_URL: `${openAlexBase}/s2`,
       },
       stdio: ['ignore', 'pipe', 'pipe'],
     },
@@ -168,7 +218,7 @@ beforeAll(async () => {
   });
   project.db.close();
 
-  const port = await startServer(project.root);
+  const port = await startServer(project.root, await startFakeOpenAlex());
   base = `http://127.0.0.1:${port}`;
   const response = await fetch(`${base}/api/session`);
   const session = (await response.json()) as { token: string };
@@ -177,6 +227,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await stopServer();
+  if (fakeOpenAlex) await new Promise<void>((resolve) => fakeOpenAlex!.close(() => resolve()));
   for (const directory of temporaryDirectories.splice(0)) {
     await rm(directory, { recursive: true, force: true });
   }
@@ -563,5 +614,108 @@ describe('model draft progress', () => {
     } finally {
       await new Promise<void>((resolve) => fakeModel.close(() => resolve()));
     }
+  });
+});
+
+describe('citation searching and attestation', () => {
+  const post = (path: string, body: unknown, accept = 'application/json') =>
+    fetch(`${base}${path}`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        accept,
+        'x-winnow-token': token,
+      },
+      body: JSON.stringify(body),
+    });
+  const sources = async (run: string) =>
+    (await (
+      await fetch(`${base}/api/sources?run=${run}`, { headers: { 'x-winnow-token': token } })
+    ).json()) as {
+      chase: { seeds: Array<{ label: string }>; carried: number } | null;
+      seedable: number;
+      sources: Array<{
+        id: string;
+        title: string;
+        citability: string;
+        foundVia: string | null;
+        attestable: boolean;
+        attestation: { reviewer: string; note: string; hasText: boolean } | null;
+        abstract: string | null;
+      }>;
+    };
+
+  it('chases from the included sources, streams progress and saves a run', async () => {
+    const before = await sources(runId);
+    expect(before.seedable).toBe(1);
+    expect(before.chase).toBeNull();
+
+    const response = await post(
+      '/api/chase',
+      { runId, directions: ['backward'], limit: 10 },
+      'application/x-ndjson',
+    );
+    expect(response.headers.get('content-type')).toContain('application/x-ndjson');
+    const events = (await response.text())
+      .trim()
+      .split('\n')
+      .map((line) => JSON.parse(line) as Record<string, unknown>);
+    expect(events[0]).toMatchObject({ type: 'progress', stage: 'start', seeds: 1 });
+    expect(events.some((item) => item.stage === 'seed' && item.label === 'Lovelace (2024)')).toBe(true);
+    const done = events.at(-1)!;
+    expect(done).toMatchObject({ type: 'done', kept: 1, carried: 1 });
+
+    const chased = await sources(String(done.runId));
+    expect(chased.chase?.seeds.map((seed) => seed.label)).toEqual(['Lovelace (2024)']);
+    expect(chased.chase?.carried).toBe(1);
+    const report = chased.sources.find((item) => item.title === 'A grey report on retrieval')!;
+    expect(report.foundVia).toBe('cited by Lovelace (2024)');
+    expect(report.citability).toBe('not_citable');
+    expect(report.attestable).toBe(true);
+    // The carried source has a verified DOI, so there is nothing to attest.
+    expect(chased.sources.find((item) => item.id === 'doi:10.1/a')?.attestable).toBe(false);
+  });
+
+  it('attests a source without a DOI and withdraws it', async () => {
+    const state = (await (
+      await fetch(`${base}/api/state`, { headers: { 'x-winnow-token': token } })
+    ).json()) as { runs: Array<{ id: string; query: string }> };
+    const chaseRun = state.runs.find((run) => run.query.startsWith('chase'))!;
+    const report = (await sources(chaseRun.id)).sources.find(
+      (item) => item.title === 'A grey report on retrieval',
+    )!;
+
+    const noNote = await post('/api/attest', { runId: chaseRun.id, sourceId: report.id });
+    expect(noNote.status).toBe(400);
+    const verified = await post('/api/attest', {
+      sourceId: 'doi:10.1/a',
+      note: 'Read it',
+      reviewer: 'ada',
+    });
+    expect(verified.status).toBe(400);
+    expect(((await verified.json()) as { error: string }).error).toContain('already verified');
+
+    const attested = await post('/api/attest', {
+      runId: chaseRun.id,
+      sourceId: report.id,
+      note: 'Read the report on the agency site',
+      text: 'The agency found that retrieval reduced errors by a third.',
+      reviewer: 'ada',
+    });
+    expect(attested.status).toBe(200);
+    const after = (await sources(chaseRun.id)).sources.find((item) => item.id === report.id)!;
+    expect(after.citability).toBe('citable_attested');
+    expect(after.attestation).toMatchObject({ reviewer: 'ada', hasText: true });
+    expect(after.abstract).toContain('reduced errors by a third');
+
+    const withdrawn = await post('/api/attest', {
+      sourceId: report.id,
+      reviewer: 'ada',
+      withdraw: true,
+    });
+    expect(withdrawn.status).toBe(200);
+    const final = (await sources(chaseRun.id)).sources.find((item) => item.id === report.id)!;
+    expect(final.citability).toBe('not_citable');
+    expect(final.attestation).toBeNull();
   });
 });

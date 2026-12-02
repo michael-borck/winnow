@@ -1,5 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { describeChaseLinks, runChase } from '../src/pipeline/chase.js';
+import {
+  ChaseCancelled,
+  describeChaseLinks,
+  runChase,
+  type ChaseProgress,
+} from '../src/pipeline/chase.js';
+import { chaseRunInfo } from '../src/project/chaseRun.js';
 import { setMinRequestInterval } from '../src/retrieval/rateLimiter.js';
 import type { AcademicSource, RankedSource, VerificationRecord } from '../src/types.js';
 
@@ -237,5 +243,68 @@ describe('runChase', () => {
     expect(verified).toBe(1);
     // The carried source keeps its link, so the run shows the seed cites it.
     expect(result.links['doi:10.9/known']).toEqual([{ direction: 'backward', seed: '10.1/seed' }]);
+  });
+
+  it('reports progress per seed and per verified source, and stops when cancelled', async () => {
+    const { fetchImpl } = fakeFetch((url) => {
+      const match = url.pathname.match(/^\/works\/doi:10\.1\/(s\d)$/);
+      if (match) {
+        return { ...work(match[1]!.toUpperCase(), `Seed ${match[1]}`, 1, `10.1/${match[1]}`), referenced_works: ['https://openalex.org/W9'] };
+      }
+      if (url.searchParams.get('filter') === 'openalex:W9') return { results: [work('W9', 'Shared', 4)] };
+      return 404;
+    });
+    const events: ChaseProgress[] = [];
+    await runChase(['10.1/s1', '10.1/s2'], {
+      directions: ['backward'],
+      limit: 5,
+      fetchImpl,
+      verify,
+      openAlexBaseUrl: 'https://openalex.test',
+      onProgress: (event) => events.push(event),
+    });
+    expect(events.filter((event) => event.stage === 'seed')).toEqual([
+      { stage: 'seed', done: 1, total: 2, label: 'S1 (2020)' },
+      { stage: 'seed', done: 2, total: 2, label: 'S2 (2020)' },
+    ]);
+    expect(events.at(-1)).toEqual({ stage: 'verify', done: 1, total: 1 });
+
+    const controller = new AbortController();
+    await expect(
+      runChase(['10.1/s1', '10.1/s2'], {
+        directions: ['backward'],
+        limit: 5,
+        fetchImpl,
+        verify,
+        openAlexBaseUrl: 'https://openalex.test',
+        signal: controller.signal,
+        onProgress: (event) => {
+          if (event.stage === 'seed') controller.abort();
+        },
+      }),
+    ).rejects.toBeInstanceOf(ChaseCancelled);
+  });
+});
+
+describe('chaseRunInfo', () => {
+  it('describes how each source in a saved chase run was found', () => {
+    const config = {
+      polarity: 'chase',
+      chase: {
+        directions: ['backward', 'forward'],
+        baseRun: 'run-1',
+        carried: 2,
+        seeds: [{ doi: '10.1/a', label: 'Smith (2020)', failures: [] }],
+        links: {
+          'doi:10.9/x': [{ direction: 'backward', seed: '10.1/a' }],
+          'doi:10.9/y': [{ direction: 'forward', seed: '10.1/a' }],
+        },
+      },
+    };
+    const info = chaseRunInfo({ config_json: JSON.stringify(config) })!;
+    expect(info.carried).toBe(2);
+    expect(info.foundVia.get('doi:10.9/x')).toBe('cited by Smith (2020)');
+    expect(info.foundVia.get('doi:10.9/y')).toBe('cites Smith (2020)');
+    expect(chaseRunInfo({ config_json: '{"limit":5}' })).toBeNull();
   });
 });

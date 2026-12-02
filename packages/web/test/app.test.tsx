@@ -210,3 +210,95 @@ describe('App shell', () => {
     });
   });
 });
+
+describe('Citation searching and attestation', () => {
+  function sourcesFetch(sources: unknown[], extra: Record<string, unknown> = {}) {
+    return vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input);
+      if (url === '/api/session') return json({ token: 'token-1', project: 'demo' });
+      if (url.startsWith('/api/state')) return json(state);
+      if (url.startsWith('/api/sources')) {
+        return json({ run: state.run, counts: state.counts.screening, sources, ...extra });
+      }
+      if (url === '/api/chase' && init?.method === 'POST') {
+        const lines = [
+          { type: 'progress', stage: 'start', seeds: 1, directions: ['backward', 'forward'], elapsedMs: 0 },
+          { type: 'done', runId: 'run-2', kept: 3, carried: 1, notKept: 0, seeds: [], failures: [], elapsedMs: 900 },
+        ];
+        return new Response(lines.map((line) => JSON.stringify(line)).join('\n') + '\n', {
+          headers: { 'content-type': 'application/x-ndjson' },
+        });
+      }
+      if (url === '/api/attest') return json({ ok: true });
+      return json({});
+    });
+  }
+
+  const grey = {
+    id: 'title:report',
+    title: 'An agency report',
+    authors: ['Grace Hopper'],
+    year: 2019,
+    venue: null,
+    doi: null,
+    url: 'https://agency.example/report',
+    abstract: 'Snippet',
+    citability: 'not_citable',
+    decision: null,
+    relevance: null,
+    reasonCode: null,
+    reason: null,
+    reviewer: null,
+    filterFlags: [],
+    rank: 2,
+    foundVia: 'cited by Lovelace (2024)',
+    attestable: true,
+    attestation: null,
+  };
+
+  it('chases from the included sources and offers the new run', async () => {
+    const fetchMock = sourcesFetch([grey], { seedable: 1 });
+    vi.stubGlobal('fetch', fetchMock);
+    const user = userEvent.setup();
+
+    render(<App />);
+    await user.click(await screen.findByRole('button', { name: 'Chase citations' }));
+
+    expect(await screen.findByText(/Found 3 new sources/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Open the new run to screen it' })).toBeInTheDocument();
+    const post = fetchMock.mock.calls.find(([url]) => String(url) === '/api/chase');
+    expect(JSON.parse(String(post![1]!.body))).toMatchObject({
+      runId: 'run-1',
+      directions: ['backward', 'forward'],
+      limit: 50,
+    });
+    expect(screen.getByText('Found via: cited by Lovelace (2024)')).toBeInTheDocument();
+  });
+
+  it('asks what was checked before attesting a source', async () => {
+    const fetchMock = sourcesFetch([grey], { seedable: 0 });
+    vi.stubGlobal('fetch', fetchMock);
+    const user = userEvent.setup();
+
+    render(<App />);
+    expect(await screen.findByText(/Include sources first/)).toBeInTheDocument();
+    await user.click(await screen.findByText('Vouch for this source'));
+    await user.click(screen.getByRole('button', { name: 'Attest' }));
+    expect(await screen.findByText(/Say what you checked/)).toBeInTheDocument();
+
+    await user.type(screen.getByLabelText('What you checked'), 'Read the full report');
+    await user.type(screen.getByLabelText('Text you read (optional)'), 'Errors fell by a third.');
+    await user.click(screen.getByRole('button', { name: 'Attest' }));
+
+    await waitFor(() => {
+      const post = fetchMock.mock.calls.find(([url]) => String(url) === '/api/attest');
+      expect(JSON.parse(String(post![1]!.body))).toMatchObject({
+        sourceId: 'title:report',
+        note: 'Read the full report',
+        text: 'Errors fell by a third.',
+        withdraw: false,
+      });
+    });
+  });
+});
+

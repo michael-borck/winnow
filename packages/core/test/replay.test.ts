@@ -110,4 +110,18 @@ describe('replay', () => {
 
     project.db.close();
   });
+
+  it('says plainly that chase runs cannot be replayed yet', async () => {
+    const parent = await temporaryDirectory();
+    const project = await initProject('demo', parent);
+    createRun(project.db, { id: 'run-chase', query: 'chase backward from 10.1/a', config: { polarity: 'chase' } });
+    finishRun(project.db, 'run-chase', {
+      outputSha256: 'x',
+      stages: { retrieve: 'ok' },
+      componentHealth: { failed: false },
+    });
+    await expect(replayRun(project.db, project.root, 'run-chase')).rejects.toThrow('chase');
+    project.db.close();
+  });
 });
+

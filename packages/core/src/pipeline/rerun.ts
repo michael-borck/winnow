@@ -7,7 +7,7 @@ import type {
   VerificationRecord,
 } from '../types.js';
 import { citability, isCitable } from '../verification/citability.js';
-import { buildSnapshot, hashSnapshot } from '../replay.js';
+import { buildSnapshot, hashSnapshot, isChaseRun } from '../replay.js';
 import {
   getRun,
   loadRunSources,
@@ -73,8 +73,16 @@ export async function rerunRun(
 ): Promise<RerunResult> {
   const run = getRun(db, runId);
   if (!run) throw new RerunError(`Run not found: ${runId}`);
+  if (isChaseRun(run.config_json)) {
+    throw new RerunError(
+      `Run ${runId} is a citation-search (chase) run, which rerun does not support yet. ` +
+        'Run `winnow chase` again from its base run to see what has changed.',
+    );
+  }
 
-  const stored = loadRunSources(db, runId);
+  // Provider records only: an attestation is a reviewer's decision, not
+  // something a provider can reproduce.
+  const stored = loadRunSources(db, runId, { attestations: false });
   const live = options.execute
     ? await options.execute(run)
     : await executeLiveRun(run, options.apiKey);

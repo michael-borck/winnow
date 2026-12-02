@@ -4,6 +4,9 @@ import {
   apiPost,
   apiPostWithProgress,
   type DraftProgress,
+  type ChaseProgress,
+  type ChaseResponse,
+  type ChaseSeedSummary,
   initSession,
   type DraftDetail,
   type DraftSummary,
@@ -182,7 +185,11 @@ export default function App() {
             {tab === 'about' ? (
               <AboutTab />
             ) : tab === 'sources' ? (
-              <SourcesTab runId={runId} onChanged={() => refresh()} />
+              <SourcesTab
+                runId={runId}
+                onChanged={() => refresh()}
+                onOpenRun={(id) => void refresh(id)}
+              />
             ) : tab === 'evidence' ? (
               <EvidenceTab runId={runId} />
             ) : tab === 'drafts' ? (
@@ -495,9 +502,11 @@ function SearchTab({
 function SourcesTab({
   runId,
   onChanged,
+  onOpenRun,
 }: {
   runId: string;
   onChanged: () => void;
+  onOpenRun: (runId: string) => void;
 }) {
   const [data, setData] = useState<SourcesResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -532,14 +541,312 @@ function SourcesTab({
 
   if (error) return <p className="error" role="alert">{error}</p>;
   if (!data) return <p>Loading sources…</p>;
-  if (!data.sources.length) return <p>No selected sources in this run.</p>;
 
   return (
-    <div className="source-list">
-      {data.sources.map((source) => (
-        <SourceCard key={source.id} source={source} runId={runId} onSaved={reload} />
-      ))}
-    </div>
+    <>
+      {data.chase ? <ChaseSummary chase={data.chase} /> : null}
+      <ChasePanel
+        key={runId}
+        runId={runId}
+        seedable={data.seedable ?? 0}
+        onOpenRun={onOpenRun}
+      />
+      {data.sources.length ? (
+        <div className="source-list">
+          {data.sources.map((source) => (
+            <SourceCard key={source.id} source={source} runId={runId} onSaved={reload} />
+          ))}
+        </div>
+      ) : (
+        <p>No selected sources in this run.</p>
+      )}
+    </>
+  );
+}
+
+function seedLine(seed: ChaseSeedSummary): string {
+  const parts: string[] = [];
+  if (seed.backward) {
+    parts.push(
+      seed.backward.provider
+        ? `cites ${seed.backward.found}`
+        : 'no reference list in OpenAlex or Semantic Scholar',
+    );
+  }
+  if (seed.forward) {
+    const total = seed.forward.total;
+    parts.push(
+      `cited by ${seed.forward.found}${total != null && total > seed.forward.found ? ` of ${total}` : ''}`,
+    );
+  }
+  return `${seed.label}: ${parts.join(', ')}${seed.failures.length ? ` (${seed.failures.join('; ')})` : ''}`;
+}
+
+function ChaseSummary({ chase }: { chase: NonNullable<SourcesResponse['chase']> }) {
+  return (
+    <section className="chase-summary">
+      <p>
+        Found by citation searching ({chase.directions.join(' and ')}) from {chase.seeds.length}{' '}
+        seed{chase.seeds.length === 1 ? '' : 's'}.
+        {chase.carried
+          ? ` The first ${chase.carried} source${chase.carried === 1 ? ' is' : 's are'} carried from run ${chase.baseRun}, with ${chase.carried === 1 ? 'its' : 'their'} decisions.`
+          : ''}{' '}
+        Each new source says how it was found.
+      </p>
+      <details>
+        <summary>Seeds</summary>
+        <ul>
+          {chase.seeds.map((seed) => (
+            <li key={seed.doi ?? seed.label}>{seedLine(seed)}</li>
+          ))}
+        </ul>
+      </details>
+    </section>
+  );
+}
+
+function ChasePanel({
+  runId,
+  seedable,
+  onOpenRun,
+}: {
+  runId: string;
+  seedable: number;
+  onOpenRun: (runId: string) => void;
+}) {
+  const [backward, setBackward] = useState(true);
+  const [forward, setForward] = useState(true);
+  const [limit, setLimit] = useState(50);
+  const [running, setRunning] = useState(false);
+  const [progress, setProgress] = useState<ChaseProgress | null>(null);
+  const [startedAt, setStartedAt] = useState<number | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const [result, setResult] = useState<ChaseResponse | null>(null);
+  const [message, setMessage] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const cancelRef = useRef<AbortController | null>(null);
+
+  useEffect(() => {
+    if (startedAt == null) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(timer);
+  }, [startedAt]);
+
+  useEffect(() => () => cancelRef.current?.abort(), []);
+
+  async function chase(): Promise<void> {
+    const directions = [...(backward ? ['backward'] : []), ...(forward ? ['forward'] : [])];
+    if (!directions.length) {
+      setError('Choose backward, forward or both');
+      return;
+    }
+    const controller = new AbortController();
+    cancelRef.current = controller;
+    setRunning(true);
+    setError(null);
+    setMessage(null);
+    setResult(null);
+    setProgress(null);
+    setStartedAt(Date.now());
+    setNow(Date.now());
+    try {
+      const response = await apiPostWithProgress<ChaseResponse, ChaseProgress>(
+        '/api/chase',
+        { runId, directions, limit },
+        setProgress,
+        controller.signal,
+      );
+      setResult(response);
+    } catch (err) {
+      if (controller.signal.aborted) setMessage('Citation search cancelled. Nothing was saved.');
+      else setError(errorText(err));
+    } finally {
+      cancelRef.current = null;
+      setRunning(false);
+      setStartedAt(null);
+    }
+  }
+
+  if (!seedable) {
+    return (
+      <section className="chase-panel">
+        <h3>Citation searching</h3>
+        <p className="muted small">
+          Include sources first. Their reference lists and the papers that cite them are searched from
+          here; only included sources with a DOI can be seeds.
+        </p>
+      </section>
+    );
+  }
+
+  const seconds = startedAt == null ? 0 : Math.floor((now - startedAt) / 1000);
+  const elapsed =
+    seconds >= 60 ? `${Math.floor(seconds / 60)}m ${String(seconds % 60).padStart(2, '0')}s` : `${seconds}s`;
+  let status = `Starting with ${seedable} seed${seedable === 1 ? '' : 's'}…`;
+  if (progress?.stage === 'seed') {
+    status = `Seed ${progress.done} of ${progress.total} done: ${progress.label}`;
+  } else if (progress?.stage === 'verify') {
+    status = `Checking the DOIs of ${progress.total} kept sources: ${progress.done} done`;
+  }
+
+  return (
+    <section className="chase-panel">
+      <h3>Citation searching</h3>
+      <p className="muted small">
+        Uses this run's {seedable} included source{seedable === 1 ? '' : 's'} with a DOI as seeds.
+        Backward finds the papers they cite; forward finds the papers that cite them. Sources linked to
+        several seeds rank first. The result is a new run, with the included sources carried over.
+      </p>
+      <div className="chase-controls">
+        <label className="check">
+          <input type="checkbox" checked={backward} onChange={(event) => setBackward(event.target.checked)} />
+          Backward (references)
+        </label>
+        <label className="check">
+          <input type="checkbox" checked={forward} onChange={(event) => setForward(event.target.checked)} />
+          Forward (citing papers)
+        </label>
+        <label>
+          Keep up to
+          <input
+            type="number"
+            min={1}
+            max={200}
+            value={limit}
+            onChange={(event) => setLimit(Number(event.target.value) || 50)}
+          />
+          new sources
+        </label>
+        {running ? (
+          <button className="ghost" onClick={() => cancelRef.current?.abort()}>
+            Cancel
+          </button>
+        ) : (
+          <button onClick={() => void chase()}>Chase citations</button>
+        )}
+      </div>
+      {running ? (
+        <div className="progress" role="status" aria-live="polite">
+          <span className="spinner" aria-hidden="true" />
+          <span>{status}</span>
+          <span className="muted">{elapsed}</span>
+          <span className="muted small">
+            Requests are paced at about one a second to stay within the databases' limits.
+          </span>
+        </div>
+      ) : null}
+      {result ? (
+        <div className="chase-result" role="status">
+          <p>
+            Found {result.kept} new source{result.kept === 1 ? '' : 's'}
+            {result.notKept ? `; ${result.notKept} more not kept (raise the limit to keep them)` : ''}.
+            {result.failures.length
+              ? ` ${result.failures.length} request${result.failures.length === 1 ? '' : 's'} failed; the run is marked partial.`
+              : ''}
+          </p>
+          <details>
+            <summary>Seeds</summary>
+            <ul>
+              {result.seeds.map((seed) => (
+                <li key={seed.label}>{seedLine(seed)}</li>
+              ))}
+            </ul>
+          </details>
+          <button onClick={() => onOpenRun(result.runId)}>Open the new run to screen it</button>
+        </div>
+      ) : null}
+      {message ? <p className="warning">{message}</p> : null}
+      {error ? <p className="error" role="alert">{error}</p> : null}
+    </section>
+  );
+}
+
+function AttestBox({
+  source,
+  runId,
+  onSaved,
+}: {
+  source: SourceItem;
+  runId: string;
+  onSaved: () => void;
+}) {
+  const [note, setNote] = useState('');
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function send(withdraw: boolean): Promise<void> {
+    if (!withdraw && !note.trim()) {
+      setError('Say what you checked, for example "Read the full report on the agency site".');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await apiPost('/api/attest', {
+        runId,
+        sourceId: source.id,
+        note: note.trim() || undefined,
+        text: withdraw ? undefined : text.trim() || undefined,
+        reviewer: 'web',
+        withdraw,
+      });
+      setNote('');
+      setText('');
+      onSaved();
+    } catch (err) {
+      setError(errorText(err));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (source.attestation) {
+    return (
+      <div className="attest">
+        <p className="small">
+          Attested by {source.attestation.reviewer} on {source.attestation.at.slice(0, 10)}:{' '}
+          {source.attestation.note}
+          {source.attestation.hasText ? ' (text stored for quote checks)' : ''}
+        </p>
+        <button className="ghost" disabled={busy} onClick={() => void send(true)}>
+          Withdraw attestation
+        </button>
+        {error ? <p className="error" role="alert">{error}</p> : null}
+      </div>
+    );
+  }
+
+  return (
+    <details className="attest">
+      <summary>Vouch for this source</summary>
+      <p className="muted small">
+        The indexes cannot check this source, so it is not citable. If you have read it and it is what
+        it says it is, attest it: it becomes citable, and drafts mark it [attested]. Your note is kept
+        on the record.
+      </p>
+      <label>
+        What you checked
+        <input
+          value={note}
+          onChange={(event) => setNote(event.target.value)}
+          placeholder="Read the full report on the agency site"
+        />
+      </label>
+      <label>
+        Text you read (optional)
+        <textarea
+          rows={4}
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+          placeholder="Paste the summary or passages you will quote. Evidence quotes are checked against this text."
+        />
+      </label>
+      <button disabled={busy} onClick={() => void send(false)}>
+        Attest
+      </button>
+      {error ? <p className="error" role="alert">{error}</p> : null}
+    </details>
   );
 }
 
@@ -607,6 +914,8 @@ function SourceCard({
         </a>
       ) : null}
 
+      {source.foundVia ? <p className="found-via">Found via: {source.foundVia}</p> : null}
+
       {source.filterFlags.length ? (
         <p className="flags">flags: {source.filterFlags.join(', ')}</p>
       ) : null}
@@ -647,6 +956,7 @@ function SourceCard({
         </div>
       </div>
       {error ? <p className="error" role="alert">{error}</p> : null}
+      {source.attestable ? <AttestBox source={source} runId={runId} onSaved={onSaved} /> : null}
     </article>
   );
 }

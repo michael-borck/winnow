@@ -58,6 +58,21 @@ export interface ChaseOptions {
   s2BaseUrl?: string;
   fetchImpl?: FetchLike;
   verify?: (source: AcademicSource) => Promise<VerificationRecord>;
+  /** Called as each seed finishes and as kept sources are verified. */
+  onProgress?: (event: ChaseProgress) => void;
+  /** Stops the chase between requests; runChase then throws ChaseCancelled. */
+  signal?: AbortSignal;
+}
+
+export type ChaseProgress =
+  | { stage: 'seed'; done: number; total: number; label: string }
+  | { stage: 'verify'; done: number; total: number };
+
+export class ChaseCancelled extends Error {
+  constructor() {
+    super('Chase cancelled');
+    this.name = 'ChaseCancelled';
+  }
 }
 
 export interface ChaseResult extends SearchResult {
@@ -146,7 +161,12 @@ export async function runChase(
   const cleanSeeds = [...new Set(seedDois.map((doi) => normaliseDoi(doi)).filter(Boolean))];
   for (const doi of cleanSeeds) seedKeys.add(`doi:${doi}`);
 
+  const stopIfCancelled = () => {
+    if (options.signal?.aborted) throw new ChaseCancelled();
+  };
+
   for (const doi of cleanSeeds) {
+    stopIfCancelled();
     const report: ChaseSeedReport = { doi, label: doi, failures: [] };
     seeds.push(report);
 
@@ -276,6 +296,12 @@ export async function runChase(
       }
       report.forward = { found, total, provider };
     }
+    options.onProgress?.({
+      stage: 'seed',
+      done: seeds.length,
+      total: cleanSeeds.length,
+      label: report.label,
+    });
   }
 
   const carry = options.carry ?? [];
@@ -299,9 +325,17 @@ export async function runChase(
     options.verify ??
     ((source: AcademicSource) =>
       verifySource(source, { mailto: options.mailto, checkLinks: false }));
+  stopIfCancelled();
+  let verifiedCount = 0;
+  options.onProgress?.({ stage: 'verify', done: 0, total: kept.length });
   const verified = await mapLimit(kept, 4, async (candidate) => {
-    return [candidate.source.id, await verify(candidate.source)] as const;
+    stopIfCancelled();
+    const record = await verify(candidate.source);
+    verifiedCount += 1;
+    options.onProgress?.({ stage: 'verify', done: verifiedCount, total: kept.length });
+    return [candidate.source.id, record] as const;
   });
+  stopIfCancelled();
   const ranked = rankCandidates(kept, new Map(verified), { limit });
 
   const sources: RankedSource[] = [

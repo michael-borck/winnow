@@ -94,12 +94,20 @@ export async function replayRun(
   if (!run.output_sha256) {
     throw new Error(`Run ${runId} has no stored output hash; it cannot be replayed`);
   }
+  if (isChaseRun(run.config_json)) {
+    throw new Error(
+      `Run ${runId} is a citation-search (chase) run, which replay does not support yet. ` +
+        'Its raw responses are stored in the project; run the chase again to compare.',
+    );
+  }
 
   const problems: string[] = [];
   const payloads = getPayloads(db, runId);
   if (!payloads.length) problems.push('No provider payloads stored for this run');
 
-  const stored = loadRunSources(db, runId);
+  // Provider records only: an attestation is a reviewer's decision, not
+  // something a provider can reproduce.
+  const stored = loadRunSources(db, runId, { attestations: false });
   const storedById = new Map(stored.map((item) => [item.source.id, item]));
   const limit = configLimit(run.config_json, stored.length);
   const payloadCandidates: RetrievedCandidate[] = [];
@@ -259,4 +267,13 @@ function pendingVerification(provider: string): VerificationRecord {
     checkedAt: new Date().toISOString(),
     evidence: { reason: 'source not present in the stored run' },
   };
+}
+
+/** True for a run saved by citation searching (`winnow chase`). */
+export function isChaseRun(configJson: string): boolean {
+  try {
+    return (JSON.parse(configJson) as { polarity?: string }).polarity === 'chase';
+  } catch {
+    return false;
+  }
 }

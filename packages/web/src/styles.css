@@ -421,6 +421,12 @@ input {
   border-color: var(--sage);
 }
 
+.cit-citable_attested,
+.cit-citable_marked {
+  color: var(--sage-2);
+  border-color: var(--line);
+}
+
 .cit-not_citable,
 .cit-pending {
   color: var(--gold-2);
@@ -752,4 +758,80 @@ pre {
     animation: none;
     border-color: var(--sage);
   }
+}
+
+.chase-panel,
+.chase-summary {
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 14px 18px;
+  margin-bottom: 14px;
+}
+
+.chase-panel h3 {
+  margin: 0 0 4px;
+}
+
+.chase-summary p,
+.chase-panel p {
+  margin: 4px 0;
+}
+
+.chase-summary ul,
+.chase-result ul {
+  margin: 6px 0;
+  padding-left: 20px;
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
+.chase-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 16px;
+  margin-top: 10px;
+}
+
+.chase-controls label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+  font-size: 0.86rem;
+}
+
+.chase-controls input[type='number'] {
+  width: 72px;
+}
+
+.found-via {
+  color: var(--sage-2);
+  font-size: 0.84rem;
+  margin: 4px 0;
+}
+
+.attest {
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+}
+
+.attest label {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0;
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.attest textarea {
+  font: inherit;
+  width: 100%;
+  background: var(--bg-soft);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  padding: 8px 10px;
 }

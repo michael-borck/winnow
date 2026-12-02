@@ -88,6 +88,14 @@ import {
   runCitationChase,
   runChase,
   describeChaseLinks,
+  includedSources,
+  saveChaseRun,
+  attestSource,
+  withdrawAttestation,
+  AttestationError,
+  getAttestation,
+  getStoredVerification,
+  attestable,
   type ChaseDirection,
   runSourceCounts,
   saveBrief,
@@ -262,6 +270,16 @@ interface CounterCliOptions {
   serperKey?: string;
   searxngUrl?: string;
   fallbackOrder?: string;
+}
+
+interface AttestCliOptions {
+  source?: string;
+  note?: string;
+  textFile?: string;
+  withdraw?: boolean;
+  list?: boolean;
+  run?: string;
+  reviewer?: string;
 }
 
 interface ChaseCliOptions {
@@ -1508,62 +1526,14 @@ program
         carry,
       });
 
-      const snapshot = snapshotForRankedSources(
-        result.runId,
-        result.query,
-        result.sources,
-      );
-      createRun(project.db, {
-        id: result.runId,
-        query: result.query,
-        config: {
-          polarity: 'chase',
-          chase: {
-            directions,
-            baseRun: baseRun?.id ?? null,
-            carried: result.carried,
-            seeds: result.seeds,
-            links: result.links,
-            perSeed,
-          },
-          limit,
-          mailto: mailto ?? null,
-          openAlexKeyConfigured: Boolean(openAlexKey),
-          s2KeyConfigured: Boolean(s2Key),
-        },
-      });
-      const payloadFailures = await savePayloads(
-        project.db,
-        project.root,
-        result.runId,
-        result.payloads,
-      );
-      saveRunSources(project.db, result.runId, result.query, result.sources);
-      finishRun(project.db, result.runId, {
-        outputSha256: hashSnapshot(snapshot),
-        stages: {
-          retrieve:
-            result.failures.length || payloadFailures.length ? 'partial' : 'ok',
-          verify: 'ok',
-          rank: 'ok',
-        },
-        componentHealth: {
-          failed: result.failures.length > 0 || payloadFailures.length > 0,
-          failures: [...result.failures, ...payloadFailures],
-        },
-      });
-      recordAuditEvent(project.db, {
-        runId: result.runId,
-        actor: 'system',
-        action: 'chase',
-        payload: {
-          directions,
-          seeds: result.seeds.map((seed) => seed.doi),
-          carried: result.carried,
-          kept: result.sources.length - result.carried,
-          notKept: result.notKept,
-          failures: result.failures,
-        },
+      const { kept, payloadFailures } = await saveChaseRun(project, result, {
+        directions,
+        baseRunId: baseRun?.id ?? null,
+        limit,
+        perSeed,
+        mailto,
+        openAlexKeyConfigured: Boolean(openAlexKey),
+        s2KeyConfigured: Boolean(s2Key),
       });
 
       const foundVia = (item: (typeof result.sources)[number]) =>
@@ -1607,7 +1577,6 @@ program
         const notes = seed.failures.length ? ` (${seed.failures.join('; ')})` : '';
         process.stderr.write(`  ${seed.label}: ${parts.join(', ')}${notes}\n`);
       }
-      const kept = result.sources.length - result.carried;
       process.stderr.write(
         `chase run ${result.runId} saved: ${kept} new source(s)` +
           (result.carried
@@ -1630,6 +1599,84 @@ program
       if (result.failures.length || payloadFailures.length) process.exitCode = 1;
       else if (kept === 0) process.exitCode = 3;
       else process.exitCode = 0;
+    } finally {
+      project.db.close();
+    }
+  });
+
+program
+  .command('attest [project]')
+  .description(
+    'Vouch for a source the indexes cannot check (a web page, report or record without a DOI) so it can be cited',
+  )
+  .option('--source <id>', 'source id to attest (see --list)')
+  .option('--note <text>', 'what you checked, e.g. "Read the report on the agency site"')
+  .option('--text-file <file>', 'text you read, so quotes from it can be checked')
+  .option('--withdraw', 'withdraw the current attestation')
+  .option('--list', 'list the run\'s sources that need attestation to be cited')
+  .option('--run <run-id>', 'run to list (default: latest)')
+  .option('--reviewer <name>', 'reviewer name (default: your user name)')
+  .action(async (projectArg: string | undefined, options: AttestCliOptions) => {
+    const root = await requireProjectRoot(projectArg);
+    const project = await openProject(root);
+    try {
+      const reviewer = options.reviewer?.trim() || userInfo().username;
+      if (options.list) {
+        const run = options.run ? getRun(project.db, options.run) : getLatestRun(project.db);
+        if (!run) throw new UsageError(options.run ? `Run not found: ${options.run}` : 'No runs yet');
+        const rows = loadScreeningState(project.db, run.id, { all: true }).sources.filter(
+          (item) => {
+            const stored = getStoredVerification(project.db, item.source.id);
+            return stored ? attestable(stored).ok : false;
+          },
+        );
+        if (!rows.length) {
+          process.stdout.write(`Run ${run.id} has no sources that need attestation.\n`);
+          return;
+        }
+        for (const item of rows) {
+          const attestation = getAttestation(project.db, item.source.id);
+          const status = attestation
+            ? `attested by ${attestation.reviewer}`
+            : 'not attested';
+          const where = item.source.url ? `\n    ${item.source.url}` : '';
+          process.stdout.write(
+            `${item.source.id}  [${status}${item.decision ? `; ${item.decision}` : ''}]\n    ${item.source.title}${where}\n`,
+          );
+        }
+        return;
+      }
+
+      if (!options.source) {
+        throw new UsageError('Give --source <id>, or --list to see which sources need attestation');
+      }
+      if (options.withdraw) {
+        withdrawAttestation(project.db, {
+          sourceId: options.source,
+          reviewer,
+          note: options.note,
+        });
+        process.stderr.write(`Attestation for ${options.source} withdrawn; it is not citable again.\n`);
+        return;
+      }
+      if (!options.note?.trim()) {
+        throw new UsageError('Attestation needs --note saying what you checked');
+      }
+      const text = options.textFile ? await readFile(options.textFile, 'utf8') : undefined;
+      attestSource(project.db, {
+        sourceId: options.source,
+        reviewer,
+        note: options.note,
+        text,
+      });
+      process.stderr.write(
+        `${options.source} attested by ${reviewer}. It is citable_attested and drafts mark it [attested].` +
+          (text ? ` ${text.trim().length} characters of text stored for quote checks.` : '') +
+          '\n',
+      );
+    } catch (error) {
+      if (error instanceof AttestationError) throw new UsageError(error.message);
+      throw error;
     } finally {
       project.db.close();
     }
@@ -2291,24 +2338,6 @@ async function resolveProjectRoot(explicit?: string): Promise<string | null> {
 
 function collectValues(value: string, previous: string[]): string[] {
   return [...previous, value];
-}
-
-function includedSources(
-  db: Parameters<typeof loadRunSources>[0],
-  runId: string,
-): RankedSource[] {
-  const decisions = new Map(
-    loadScreeningState(db, runId, { all: true }).sources.map((item) => [
-      item.source.id,
-      item.decision,
-    ]),
-  );
-  return loadRunSources(db, runId)
-    .filter((item) => decisions.get(item.source.id) === 'include')
-    .map((item) => ({
-      ...item,
-      citability: citability(item.verification),
-    }));
 }
 
 function chaseLinksTable(

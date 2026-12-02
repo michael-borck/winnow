@@ -50,6 +50,20 @@ export interface SourceItem {
   alternateDois?: string[];
   sourceProvider?: string | null;
   type?: string | null;
+  /** For a chase run: "cited by X; cites Y". */
+  foundVia?: string | null;
+  /** True when the indexes cannot check this source, so a reviewer may vouch for it. */
+  attestable?: boolean;
+  attestation?: { reviewer: string; note: string; at: string; hasText: boolean } | null;
+}
+
+export interface ChaseSeedSummary {
+  doi?: string;
+  label: string;
+  title?: string | null;
+  backward: { found: number; provider: string | null } | null;
+  forward: { found: number; total: number | null; provider: string | null } | null;
+  failures: string[];
 }
 
 export interface SearchFailure {
@@ -70,6 +84,30 @@ export interface SourcesResponse {
   run: RunSummary;
   counts: Record<string, number>;
   sources: SourceItem[];
+  /** Set when the run came from citation searching. */
+  chase?: {
+    directions: string[];
+    baseRun: string | null;
+    carried: number;
+    seeds: ChaseSeedSummary[];
+  } | null;
+  /** Included sources with a DOI, usable as citation-search seeds. */
+  seedable?: number;
+}
+
+export type ChaseProgress =
+  | { stage: 'start'; seeds: number; directions: string[]; elapsedMs: number }
+  | { stage: 'seed'; done: number; total: number; label: string; elapsedMs: number }
+  | { stage: 'verify'; done: number; total: number; elapsedMs: number };
+
+export interface ChaseResponse {
+  runId: string;
+  kept: number;
+  carried: number;
+  notKept: number;
+  seeds: ChaseSeedSummary[];
+  failures: SearchFailure[];
+  elapsedMs: number;
 }
 
 export interface EvidenceRow {
@@ -189,10 +227,10 @@ export interface DraftProgress {
  * falls back to a plain JSON reply for requests that finish at once (the
  * template writer, validation errors), so both are handled.
  */
-export async function apiPostWithProgress<T>(
+export async function apiPostWithProgress<T, P = DraftProgress>(
   path: string,
   body: unknown,
-  onProgress: (progress: DraftProgress) => void,
+  onProgress: (progress: P) => void,
   signal?: AbortSignal,
 ): Promise<T> {
   const response = await fetch(path, {
@@ -229,11 +267,11 @@ export async function apiPostWithProgress<T>(
       newline = buffer.indexOf('\n');
       if (!line) continue;
       const event = JSON.parse(line) as { type: string; error?: string } & Record<string, unknown>;
-      if (event.type === 'progress') onProgress(event as unknown as DraftProgress);
+      if (event.type === 'progress') onProgress(event as unknown as P);
       else if (event.type === 'error') throw new Error(event.error ?? 'Request failed');
       else if (event.type === 'done') return event as unknown as T;
     }
     if (done) break;
   }
-  throw new Error('The server closed the connection before the draft finished');
+  throw new Error('The server closed the connection before the request finished');
 }
